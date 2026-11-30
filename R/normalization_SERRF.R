@@ -89,8 +89,8 @@ normalise_SERRF <- function(df, target_cols = NULL, is_qc = NULL, strata_col = N
         train <- df[batch_mask & df[["__is_qc"]], target_cols, drop = FALSE] |> as.matrix()
         target <- df[batch_mask & !df[["__is_qc"]], target_cols, drop = FALSE] |> as.matrix()
 
-        corrs_train[[batch]] <- cor(train, method = "spearman")
-        corrs_target[[batch]] <- cor(target, method = "spearman")
+        corrs_train[[batch]] <- stats::cor(train, method = "spearman")
+        corrs_target[[batch]] <- stats::cor(target, method = "spearman")
     }
 
     n <- length(target_cols)
@@ -129,19 +129,19 @@ normalise_SERRF <- function(df, target_cols = NULL, is_qc = NULL, strata_col = N
 
             model <- ranger::ranger(y ~ ., data = data.frame(y = y_train, x_train))
             pred_qc <- model$predictions
-            pred_sample <- predict(model, data = data.frame(x_test))$predictions
+            pred_sample <- stats::predict(model, data = data.frame(x_test))$predictions
 
             norm <- batch_data[, j]
             qc_idx <- which(qc_flags)
             sample_idx <- which(!qc_flags)
 
             norm[qc_idx] <- norm[qc_idx] / ((pred_qc + mean(norm[qc_idx], na.rm = TRUE)) / mean(norm[qc_idx], na.rm = TRUE))
-            norm[sample_idx] <- norm[sample_idx] / ((pred_sample + mean(norm[sample_idx], na.rm = TRUE)) / median(norm[sample_idx], na.rm = TRUE))
+            norm[sample_idx] <- norm[sample_idx] / ((pred_sample + mean(norm[sample_idx], na.rm = TRUE)) / stats::median(norm[sample_idx], na.rm = TRUE))
 
-            norm[qc_idx] <- norm[qc_idx] / (median(norm[qc_idx], na.rm = TRUE) / median(qc_orig[, j], na.rm = TRUE))
-            norm[sample_idx] <- norm[sample_idx] / (median(norm[sample_idx], na.rm = TRUE) / median(sample_orig[, j], na.rm = TRUE))
+            norm[qc_idx] <- norm[qc_idx] / (stats::median(norm[qc_idx], na.rm = TRUE) / stats::median(qc_orig[, j], na.rm = TRUE))
+            norm[sample_idx] <- norm[sample_idx] / (stats::median(norm[sample_idx], na.rm = TRUE) / stats::median(sample_orig[, j], na.rm = TRUE))
 
-            norm[!is.finite(norm)] <- rnorm(sum(!is.finite(norm)), sd = sd(norm[is.finite(norm)], na.rm = TRUE) * 0.01)
+            norm[!is.finite(norm)] <- stats::rnorm(sum(!is.finite(norm)), sd = stats::sd(norm[is.finite(norm)], na.rm = TRUE) * 0.01)
             df_normalised[batch_mask, feature_name] <- norm
         }
 
@@ -150,11 +150,11 @@ normalise_SERRF <- function(df, target_cols = NULL, is_qc = NULL, strata_col = N
         feat_qc <- feat_values[is_qc]
         feat_sample <- feat_values[!is_qc]
 
-        feat_qc[is.na(feat_qc)] <- rnorm(sum(is.na(feat_qc)), mean = min(feat_qc, na.rm = TRUE), sd = sd(feat_qc, na.rm = TRUE) * 0.1)
-        feat_qc[feat_qc < 0] <- runif(1) * min(feat_qc[feat_qc > 0], na.rm = TRUE)
+        feat_qc[is.na(feat_qc)] <- stats::rnorm(sum(is.na(feat_qc)), mean = min(feat_qc, na.rm = TRUE), sd = stats::sd(feat_qc, na.rm = TRUE) * 0.1)
+        feat_qc[feat_qc < 0] <- stats::runif(1) * min(feat_qc[feat_qc > 0], na.rm = TRUE)
 
-        feat_sample[is.na(feat_sample)] <- rnorm(sum(is.na(feat_sample)), mean = min(feat_sample, na.rm = TRUE), sd = sd(feat_sample, na.rm = TRUE) * 0.1)
-        feat_sample[feat_sample < 0] <- runif(1) * min(feat_sample[feat_sample > 0], na.rm = TRUE)
+        feat_sample[is.na(feat_sample)] <- stats::rnorm(sum(is.na(feat_sample)), mean = min(feat_sample, na.rm = TRUE), sd = stats::sd(feat_sample, na.rm = TRUE) * 0.1)
+        feat_sample[feat_sample < 0] <- stats::runif(1) * min(feat_sample[feat_sample > 0], na.rm = TRUE)
 
         df_normalised[[feature_name]][is_qc] <- feat_qc
         df_normalised[[feature_name]][!is_qc] <- feat_sample
