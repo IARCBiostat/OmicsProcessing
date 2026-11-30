@@ -25,7 +25,9 @@ test_that("outlier_pca_lof flags outliers by shape (Outlier-only legend) and ret
   expect_null(shape_scale_pc12$name)
   expect_identical(shape_scale_pc12$breaks, "Outlier")
 
-  # Verify both plots build cleanly without errors
+  # Verify both plots build cleanly without errors (use null device to avoid Rplots.pdf)
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
   expect_no_error(ggplot2::ggplot_build(res$plot_samples_outlier_pc1_pc2))
   expect_no_error(GGally::ggmatrix_gtable(res$plot_samples_outlier))
 })
@@ -42,6 +44,8 @@ test_that("outlier_pca_lof handles zero outliers cleanly with return_ggplot = TR
   expect_length(res$id_samples_outlier, 0L)
   expect_s3_class(res$plot_samples_outlier, "ggmatrix")
   expect_s3_class(res$plot_samples_outlier_pc1_pc2, "ggplot")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
   expect_no_error(ggplot2::ggplot_build(res$plot_samples_outlier_pc1_pc2))
   expect_no_error(GGally::ggmatrix_gtable(res$plot_samples_outlier))
 })
@@ -76,6 +80,8 @@ test_that("outlier_pca_lof works with fewer than 10 features (>= 2) when return_
   res <- outlier_pca_lof(df, return_ggplot = TRUE, verbose = FALSE)
   expect_s3_class(res$plot_samples_outlier, "ggmatrix")
   expect_s3_class(res$plot_samples_outlier_pc1_pc2, "ggplot")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off(), add = TRUE)
   expect_no_error(ggplot2::ggplot_build(res$plot_samples_outlier_pc1_pc2))
   expect_no_error(GGally::ggmatrix_gtable(res$plot_samples_outlier))
 })
