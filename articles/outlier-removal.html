@@ -123,11 +123,17 @@ samples with &gt;50% missingness:</p>
 PCA + Local Outlier Factor (LOF) workflow. Outliers are identified only
 among non-QC samples. Missing values can be imputed temporarily for
 detection, and original <code>NA</code>s can be restored afterward. When
-<code>return_ggplots = TRUE</code>,
-<code>outlier_results$plot_samples_outlier</code> contains a named list
-of PCA pair plots (with entry <code>".all"</code> when no stratification
-is used). See <a href="../reference/remove_outliers.html"><code>remove_outliers()</code></a>.</p>
+<code>return_ggplots = TRUE</code>, both
+<code>outlier_results$plot_samples_outlier</code> (PCA pair plots) and
+<code>outlier_results$plot_samples_outlier_pc1_pc2</code> (standalone
+PC1 vs PC2 scatter plots with labelled outlier sample IDs) are returned
+as named lists (with entry <code>".all"</code> when no stratification is
+used). In both plots, samples are coloured by LOF score and detected
+outliers are flagged by shape as triangles. See <a href="../reference/remove_outliers.html"><code>remove_outliers()</code></a>.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">outlier_results</span><span class="op">$</span><span class="va">plot_samples_outlier_pc1_pc2</span><span class="op">[[</span><span class="st">".all"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
+<p><img src="outlier-removal_files/figure-html/outlier-overall-plot-pc1-pc2-1.png" class="r-plt" alt="" width="672"></p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outlier_results</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">[[</span><span class="st">".all"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <p><img src="outlier-removal_files/figure-html/outlier-overall-plot-1.png" class="r-plt" alt="" width="864"></p>
 <div class="section level3">
@@ -163,9 +169,11 @@ outliers.</li>
 <li><p>The function returns the union of outlier sample IDs across
 strata and removes only those from the non-QC portion before recombining
 with QC rows.</p></li>
-<li><p>When <code>return_ggplots = TRUE</code>, you receive a
-<strong>named list of per-stratum plots</strong> in
-<code>plot_samples_outlier</code>.</p></li>
+<li><p>When <code>return_ggplots = TRUE</code>, you receive
+<strong>named lists of per-stratum plots</strong> in both
+<code>plot_samples_outlier</code> (PCA pair plots) and
+<code>plot_samples_outlier_pc1_pc2</code> (standalone PC1 vs PC2 scatter
+plots).</p></li>
 </ul>
 <div class="section level4">
 <h4 id="stratify-by-a-column-batch">1. Stratify by a column (<code>batch</code>)<a class="anchor" aria-label="anchor" href="#stratify-by-a-column-batch"></a>
@@ -173,7 +181,7 @@ with QC rows.</p></li>
 <p>Notice how stratifying by <code>"batch"</code> also detects the Batch
 3 outlier (row <code>177</code>) that was masked by batch offsets in the
 unstratified run:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_batch</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
 <span>  <span class="va">filtered_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
@@ -191,7 +199,10 @@ unstratified run:</p>
 <span><span class="co">#&gt; [1] "26"  "89"  "102" "177"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">res_batch</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "Batch1" "Batch2" "Batch3"</span></span></code></pre></div>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res_batch</span><span class="op">$</span><span class="va">plot_samples_outlier_pc1_pc2</span><span class="op">[[</span><span class="st">"Batch1"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
+<p><img src="outlier-removal_files/figure-html/outlier-batch-plot-pc1-pc2-1.png" class="r-plt" alt="" width="672"></p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res_batch</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">[[</span><span class="st">"Batch1"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <p><img src="outlier-removal_files/figure-html/outlier-batch-plot-1.png" class="r-plt" alt="" width="864"></p>
 </div>
@@ -203,7 +214,7 @@ unstratified run:</p>
 <code>NULL</code>, a character vector of column names, or a single
 regular expression string (resolved via
 <code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code>):</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">filtered_df</span><span class="op">$</span><span class="va">center</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C1"</span>, <span class="st">"C2"</span><span class="op">)</span>, <span class="st">"C12"</span>, <span class="st">"C3"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">res_grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
@@ -251,10 +262,10 @@ missing values are handled by the optional imputation step but
 samples) can make PCA and LOF unstable. Consider filtering features
 before running this step.</li>
 <li>
-<strong>ggplot generation requires at least 10 feature
-columns</strong> in <code>target_cols</code>. If fewer than 10 are
-provided, plots cannot be generated; in such cases you should leave
-<code>return_ggplots = FALSE</code> (the default).</li>
+<strong>ggplot generation requires at least 2 feature
+columns</strong> in <code>target_cols</code> (up to 10 principal
+components are shown in the pair plot). If fewer than 2 are provided,
+plots cannot be generated and are returned as <code>NULL</code>.</li>
 </ul>
 <p><strong>Returned values</strong></p>
 <ul>
@@ -263,13 +274,20 @@ provided, plots cannot be generated; in such cases you should leave
 outlier <strong>non-QC</strong> rows removed (QC rows always
 retained).</li>
 <li>
+<code>plot_samples_outlier</code>: <code>NULL</code> or a
+<strong>named list of PCA pair plots</strong> (one per stratum) when
+<code>return_ggplots = TRUE</code> <em>and</em>
+<code>length(target_cols) &gt;= 2</code>. Detected outliers are flagged
+as triangles.</li>
+<li>
+<code>plot_samples_outlier_pc1_pc2</code>: <code>NULL</code> or a
+<strong>named list of standalone PC1 vs PC2 scatter plots</strong> (one
+per stratum) when <code>return_ggplots = TRUE</code> <em>and</em>
+<code>length(target_cols) &gt;= 2</code>, with detected outliers flagged
+as triangles and labelled by sample ID.</li>
+<li>
 <code>excluded_ids</code>: vector of removed row names (union across
 strata).</li>
-<li>
-<code>plot_samples_outlier</code>: <code>NULL</code> or a
-<strong>named list of ggplot objects</strong> (one per stratum) when
-<code>return_ggplots = TRUE</code> <em>and</em>
-<code>length(target_cols) &gt;= 10</code>.</li>
 </ul>
 </div>
 <div class="section level3">

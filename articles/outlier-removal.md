@@ -54,10 +54,20 @@ This function detects and removes outliers from the dataset using a
 PCA + Local Outlier Factor (LOF) workflow. Outliers are identified only
 among non-QC samples. Missing values can be imputed temporarily for
 detection, and original `NA`s can be restored afterward. When
-`return_ggplots = TRUE`, `outlier_results$plot_samples_outlier` contains
-a named list of PCA pair plots (with entry `".all"` when no
-stratification is used). See
+`return_ggplots = TRUE`, both `outlier_results$plot_samples_outlier`
+(PCA pair plots) and `outlier_results$plot_samples_outlier_pc1_pc2`
+(standalone PC1 vs PC2 scatter plots with labelled outlier sample IDs)
+are returned as named lists (with entry `".all"` when no stratification
+is used). In both plots, samples are coloured by LOF score and detected
+outliers are flagged by shape as triangles. See
 [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md).
+
+``` r
+
+outlier_results$plot_samples_outlier_pc1_pc2[[".all"]]
+```
+
+![](outlier-removal_files/figure-html/outlier-overall-plot-pc1-pc2-1.png)
 
 ``` r
 
@@ -93,8 +103,9 @@ results are then merged:
   removes only those from the non-QC portion before recombining with QC
   rows.
 
-- When `return_ggplots = TRUE`, you receive a **named list of
-  per-stratum plots** in `plot_samples_outlier`.
+- When `return_ggplots = TRUE`, you receive **named lists of per-stratum
+  plots** in both `plot_samples_outlier` (PCA pair plots) and
+  `plot_samples_outlier_pc1_pc2` (standalone PC1 vs PC2 scatter plots).
 
 #### 1. Stratify by a column (`batch`)
 
@@ -121,6 +132,13 @@ res_batch$excluded_ids
 names(res_batch$plot_samples_outlier)
 #> [1] "Batch1" "Batch2" "Batch3"
 ```
+
+``` r
+
+res_batch$plot_samples_outlier_pc1_pc2[["Batch1"]]
+```
+
+![](outlier-removal_files/figure-html/outlier-batch-plot-pc1-pc2-1.png)
 
 ``` r
 
@@ -178,19 +196,24 @@ Practical constraints:
 - Very high **p/n ratios** (many more features than samples) can make
   PCA and LOF unstable. Consider filtering features before running this
   step.
-- **ggplot generation requires at least 10 feature columns** in
-  `target_cols`. If fewer than 10 are provided, plots cannot be
-  generated; in such cases you should leave `return_ggplots = FALSE`
-  (the default).
+- **ggplot generation requires at least 2 feature columns** in
+  `target_cols` (up to 10 principal components are shown in the pair
+  plot). If fewer than 2 are provided, plots cannot be generated and are
+  returned as `NULL`.
 
 **Returned values**
 
 - `df_filtered`: input `df` with detected outlier **non-QC** rows
   removed (QC rows always retained).
-- `excluded_ids`: vector of removed row names (union across strata).
-- `plot_samples_outlier`: `NULL` or a **named list of ggplot objects**
+- `plot_samples_outlier`: `NULL` or a **named list of PCA pair plots**
   (one per stratum) when `return_ggplots = TRUE` *and*
-  `length(target_cols) >= 10`.
+  `length(target_cols) >= 2`. Detected outliers are flagged as
+  triangles.
+- `plot_samples_outlier_pc1_pc2`: `NULL` or a **named list of standalone
+  PC1 vs PC2 scatter plots** (one per stratum) when
+  `return_ggplots = TRUE` *and* `length(target_cols) >= 2`, with
+  detected outliers flagged as triangles and labelled by sample ID.
+- `excluded_ids`: vector of removed row names (union across strata).
 
 ### How LOF works in PCA space (extra detail)
 

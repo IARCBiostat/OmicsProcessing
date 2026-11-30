@@ -105,8 +105,9 @@ IDs; remaining columns = numeric feature values.</li>
 <strong>Feature metadata</strong> (<code>data_meta_features</code>):
 contains a feature ID column matching the feature column names in
 <code>data</code>, plus feature-level information (e.g., <code>%</code>
-missing, <code>LOD</code>). Required for <code>LOD</code> imputation and
-plate correction.</li>
+missing, <code>LOD</code>). Required for <code>LOD</code> imputation;
+optional for plate correction (auto-built from the feature columns of
+<code>data</code> when omitted).</li>
 <li>
 <strong>Sample metadata</strong> (<code>data_meta_samples</code>):
 contains the sample ID column matching <code>data</code>, plus
@@ -124,8 +125,13 @@ handling.</li>
 <li>
 <code>df_meta_features</code>: filtered feature metadata</li>
 <li>
-<code>plot_samples_outlier</code>: PCA/LOF outlier plot (when
+<code>plot_samples_outlier</code>: PCA + LOF pair plot (up to the
+first 10 PCs) with outliers flagged by shape as triangles (when
 <code>outlier = TRUE</code>)</li>
+<li>
+<code>plot_samples_outlier_pc1_pc2</code>: standalone PC1 vs PC2
+scatter plot with outliers flagged as triangles and labelled by sample
+ID (when <code>outlier = TRUE</code>)</li>
 <li>
 <code>id_exclusions</code>: a list of excluded IDs:
 <ul>
@@ -301,31 +307,81 @@ removed automatically:</p>
 <span><span class="co">#&gt; ## Imputation using mean </span></span>
 <span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
 <span><span class="co">#&gt; ## Excluded 3 sample(s)</span></span>
-<span><span class="co">#&gt; ## Creating sample outlier plot</span></span>
+<span><span class="co">#&gt; ## Creating sample outlier plots</span></span>
 <span><span class="co">#&gt; ### total feature(s) excluded = 10 </span></span>
 <span><span class="co">#&gt; ### total sample(s) excluded = 27 </span></span>
-<span><span class="co">#&gt; # returning a list of data, outlier plot, and exclusion IDs</span></span>
+<span><span class="co">#&gt; # returning a list of data, outlier plots, and exclusion IDs</span></span>
 <span></span>
 <span><span class="va">data_processed</span><span class="op">$</span><span class="va">id_exclusions</span><span class="op">$</span><span class="va">id_samples_outlier</span></span>
 <span><span class="co">#&gt; [1] "PROT_018" "PROT_095" "PROT_172"</span></span></code></pre></div>
-<p>When <code>outlier = TRUE</code>, <code><a href="../reference/process_data.html">process_data()</a></code> also
-returns a PCA pair plot coloured by each sample’s Local Outlier Factor
-(LOF):</p>
+<p>When <code>outlier = TRUE</code>, <code><a href="../reference/process_data.html">process_data()</a></code> returns
+two diagnostic plots coloured by each sample’s Local Outlier Factor
+(LOF) with detected outliers flagged as triangles:</p>
+<ul>
+<li>
+<code>data_processed$plot_samples_outlier</code>: a PCA pair plot
+(up to the first 10 PCs).</li>
+<li>
+<code>data_processed$plot_samples_outlier_pc1_pc2</code>: a
+standalone PC1 vs PC2 scatter plot with percentage variance explained on
+the axes and detected outlier sample IDs labelled directly on the
+plot.</li>
+</ul>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">data_processed</span><span class="op">$</span><span class="va">plot_samples_outlier_pc1_pc2</span></span></code></pre></div>
+<p><img src="process_data_files/figure-html/outlier-plot-pc1-pc2-1.png" class="r-plt" alt="" width="672"></p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">data_processed</span><span class="op">$</span><span class="va">plot_samples_outlier</span></span></code></pre></div>
 <p><img src="process_data_files/figure-html/outlier-plot-1.png" class="r-plt" alt="" width="864"></p>
 </div>
 <div class="section level3">
 <h3 id="plate-correction">Plate correction<a class="anchor" aria-label="anchor" href="#plate-correction"></a>
 </h3>
-<p>You can perform linear mixed-model plate/batch correction via <a href="../reference/normalization_residualMixedModels.html"><code>normalization_residualMixedModels()</code></a>
-by providing sample and feature metadata tables. Random effects
-(<code>cols_listRandom</code>) and unwanted fixed effects
-(<code>cols_listFixedToRemove</code>) are removed, while biological
-covariates in <code>cols_listFixedToKeep</code> are preserved. If your
+<p>Plate and batch correction removes unwanted technical variation while
+preserving biological signal using per-feature linear mixed models via
+<a href="../reference/normalization_residualMixedModels.html"><code>normalization_residualMixedModels()</code></a>
+(Viallon et al., 2021).</p>
+<p><strong>What the model does:</strong> For each feature
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Y</mi><annotation encoding="application/x-tex">Y</annotation></semantics></math>,
+the function fits</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Y</mi><mo>∼</mo><mtext mathvariant="normal">fixed_to_keep</mtext><mo>+</mo><mtext mathvariant="normal">fixed_to_remove</mtext><mo>+</mo><mo stretchy="false" form="prefix">(</mo><mn>1</mn><mo>∣</mo><mtext mathvariant="normal">random</mtext><mo stretchy="false" form="postfix">)</mo></mrow><annotation encoding="application/x-tex">Y \sim \text{fixed\_to\_keep} + \text{fixed\_to\_remove} + (1 \mid \text{random})</annotation></semantics></math></p>
+<p>using <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> (or <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code> with
+<code>varIdent</code> variance weights when <code>col_HeteroSked</code>
+is supplied to allow different residual variances across a grouping
+variable). Each normalised feature is then reconstructed as the fitted
+contribution of <code>cols_listFixedToKeep</code> plus the model
+residuals – removing the estimated random effects and
+<code>cols_listFixedToRemove</code> fixed effects while retaining
+biological variation.</p>
+<p><strong>Which variables go into each argument:</strong></p>
+<ul>
+<li>
+<code>cols_listRandom</code>: technical grouping variables modelled
+as random intercepts and <strong>removed</strong> (e.g.,
+<code>"plate"</code>, <code>"batch"</code>, or nested
+<code>c("batch", "plate")</code>).</li>
+<li>
+<code>cols_listFixedToKeep</code>: biological or study-design
+covariates modelled as fixed effects whose signal is
+<strong>retained</strong> in the normalised output (e.g.,
+<code>c("age", "center")</code>, <code>"bmi"</code>,
+<code>"country"</code>).</li>
+<li>
+<code>cols_listFixedToRemove</code>: nuisance variables modelled as
+fixed effects and <strong>removed</strong> (e.g., <code>"sex"</code>,
+<code>"fasting_status"</code>, or a low-level technical covariate).</li>
+<li>
+<code>col_HeteroSked</code> <em>(optional)</em>: a grouping column
+(must also appear in <code>cols_listRandom</code>) across which residual
+variance is allowed to differ via <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code>.</li>
+</ul>
+<p>Note that inside the mixed model, <code>data_meta_features</code> is
+used solely to match feature IDs against the column names of
+<code>data</code> (its other metadata columns such as <code>LOD</code>
+or <code>missing_pct</code> are not used by the mixed model). If your
 study also records injection run order, you can visually inspect
 before/after feature profiles with <a href="plot-omics-distributions.html"><code>plot_omics_distributions()</code></a>:</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">data_processed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/process_data.html">process_data</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">data_features</span>,</span>
 <span>  data_meta_samples <span class="op">=</span> <span class="va">data_meta_samples</span>,</span>
@@ -348,7 +404,7 @@ before/after feature profiles with <a href="plot-omics-distributions.html"><code
 <span>  cols_listFixedToRemove <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sex"</span><span class="op">)</span>,</span>
 <span>  col_HeteroSked <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">data_processed</span><span class="op">$</span><span class="va">df_features</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 203  37</span></span>
 <span><span class="va">data_processed</span><span class="op">$</span><span class="va">id_exclusions</span></span>
@@ -363,6 +419,32 @@ before/after feature profiles with <a href="plot-omics-distributions.html"><code
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $id_samples_casecontrol</span></span>
 <span><span class="co">#&gt; NULL</span></span></code></pre></div>
+<div class="section level4">
+<h4 id="plate-correction-without-feature-metadata">Plate correction without feature metadata<a class="anchor" aria-label="anchor" href="#plate-correction-without-feature-metadata"></a>
+</h4>
+<p>When running plate correction without <code>"LOD"</code> imputation,
+supplying <code>data_meta_features</code> (and
+<code>col_features</code>) is optional — if omitted,
+<code><a href="../reference/process_data.html">process_data()</a></code> automatically builds the feature list from
+the columns of <code>data</code> (provide
+<code>data_meta_features</code> and <code>col_features</code> only if
+you want to restrict which features are normalised or also run
+<code>"LOD"</code> imputation):</p>
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">plate_only</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/process_data.html">process_data</a></span><span class="op">(</span></span>
+<span>  data <span class="op">=</span> <span class="va">data_features</span>,</span>
+<span>  data_meta_samples <span class="op">=</span> <span class="va">data_meta_samples</span>,</span>
+<span>  col_samples <span class="op">=</span> <span class="st">"sample_id"</span>,</span>
+<span>  plate_correction <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  cols_listRandom <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"plate"</span><span class="op">)</span>,</span>
+<span>  cols_listFixedToKeep <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"age"</span>, <span class="st">"center"</span><span class="op">)</span>,</span>
+<span>  cols_listFixedToRemove <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"sex"</span><span class="op">)</span>,</span>
+<span>  col_HeteroSked <span class="op">=</span> <span class="cn">NULL</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">plate_only</span><span class="op">$</span><span class="va">df_features</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 210  41</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level3">
 <h3 id="matched-case-control-handling">Matched case-control handling<a class="anchor" aria-label="anchor" href="#matched-case-control-handling"></a>
@@ -376,7 +458,7 @@ status requires also excluding its matched partner.</p>
 which contains 90 matched case-control pairs (alongside 36 pooled QC
 rows that we remove before passing study samples into
 <code><a href="../reference/process_data.html">process_data()</a></code>):</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"example_metabolomics"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">metab_study</span> <span class="op">&lt;-</span> <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html" class="external-link">filter</a></span><span class="op">(</span><span class="va">example_metabolomics</span>, <span class="op">!</span><span class="va">is_qc</span><span class="op">)</span></span>
@@ -420,12 +502,12 @@ rows that we remove before passing study samples into
 <span><span class="co">#&gt; ## Transformation using InvRank </span></span>
 <span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
 <span><span class="co">#&gt; ## Excluded 3 sample(s)</span></span>
-<span><span class="co">#&gt; ## Creating sample outlier plot</span></span>
+<span><span class="co">#&gt; ## Creating sample outlier plots</span></span>
 <span><span class="co">#&gt; # Filter for case control status </span></span>
 <span><span class="co">#&gt; ## Excluded 6 samples due to already excluded matched caseset </span></span>
 <span><span class="co">#&gt; ### total feature(s) excluded = 4 </span></span>
 <span><span class="co">#&gt; ### total sample(s) excluded = 14 </span></span>
-<span><span class="co">#&gt; # returning a list of data, outlier plot, and exclusion IDs</span></span>
+<span><span class="co">#&gt; # returning a list of data, outlier plots, and exclusion IDs</span></span>
 <span></span>
 <span><span class="va">metab_processed</span><span class="op">$</span><span class="va">id_exclusions</span></span>
 <span><span class="co">#&gt; $id_features_exclude</span></span>
@@ -449,7 +531,7 @@ rows that we remove before passing study samples into
 log-based transformations at the point of the transformation, regardless
 of whether <code>centre_scale = TRUE</code>.</p>
 <p>The processed data, the IDs for excluded samples and features, and
-the outlier plot can be saved to disk by setting
+the outlier plots can be saved to disk by setting
 <code>save = TRUE</code> and providing output directories via
 <code>path_out = "path/to/directory/"</code> and
 <code>path_outliers = "path/to/directory/exclusions/"</code>.</p>

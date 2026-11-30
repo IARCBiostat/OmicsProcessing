@@ -47,8 +47,11 @@ process_data(
 
 - data_meta_features:
 
-  A data frame containing metadata for the features, including
+  Optional data frame containing metadata for the features, including
   information such as limit of detection and missingness percentage.
+  Required for `imputation_method = "LOD"`; optional for
+  `plate_correction = TRUE` (auto-built from feature column names in
+  `data` when omitted).
 
 - data_meta_samples:
 
@@ -136,30 +139,48 @@ process_data(
 
 - plate_correction:
 
-  A logical flag indicating whether plate correction should be
-  performed. Default is `FALSE`.
+  Logical; if `TRUE`, performs linear mixed-model plate/batch correction
+  via
+  [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md).
+  For each feature `Y`, fits
+  `Y ~ fixed_to_keep + fixed_to_remove + (1 | random)` using
+  [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) (or
+  [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) with `varIdent`
+  weights when `col_HeteroSked` is supplied), and reconstructs the
+  normalised values as the fitted contribution of `cols_listFixedToKeep`
+  plus the model residuals – removing random effects and unwanted fixed
+  effects while retaining biological signal. Requires
+  `data_meta_samples` containing all referenced covariates; when
+  `data_meta_features` and `col_features` are supplied, only the feature
+  ID column is used to match feature columns in `data` (other feature
+  metadata columns are not used by the mixed model). Default is `FALSE`.
 
 - cols_listRandom:
 
-  A string or vector specifying columns in `data_meta_samples` to be
-  treated as random effects in plate correction (e.g., `"batch_plate"`).
+  Character string or vector specifying column(s) in `data_meta_samples`
+  modelled as random intercepts and **removed** (e.g., technical
+  grouping variables such as `"plate"`, `"batch"`, or `"batch_plate"`).
 
 - cols_listFixedToKeep:
 
-  A vector specifying columns in `data_meta_samples` to be treated as
-  fixed effects in plate correction and retained in the model (e.g.,
-  `c("Center", "Country")`).
+  Character vector specifying column(s) in `data_meta_samples` modelled
+  as fixed effects whose effects are **retained** in the normalised
+  output (e.g., biological or study-design covariates such as
+  `c("age", "center")` or `c("Center", "Country")`).
 
 - cols_listFixedToRemove:
 
-  A vector specifying columns in `data_meta_samples` to be treated as
-  fixed effects in plate correction and removed from the model. Default
-  is `NULL`.
+  Optional character vector specifying column(s) in `data_meta_samples`
+  modelled as fixed effects and **removed** (e.g., nuisance covariates
+  such as `"sex"` or `"fasting_status"`). Default is `NULL`.
 
 - col_HeteroSked:
 
-  A string specifying the column in `data_meta_samples` to be used for
-  heteroskedasticity correction.
+  Optional character scalar specifying a grouping column in
+  `data_meta_samples` (which must also be included in `cols_listRandom`)
+  for which group-specific residual variances are modelled via
+  [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html). Default is
+  `NULL`.
 
 - centre_scale:
 
@@ -178,8 +199,13 @@ process_data(
 
 ## Value
 
-The processed data is returned and saved as a `.rds` file to the
-specified output directory.
+A list containing the processed feature data (`df_features`), filtered
+sample and feature metadata (`df_meta_samples`, `df_meta_features`), and
+excluded IDs (`id_exclusions`). When `outlier = TRUE`, the list also
+includes the PCA + LOF pair plot (`plot_samples_outlier`) and the
+standalone PC1 vs PC2 scatter plot (`plot_samples_outlier_pc1_pc2`).
+When `save = TRUE`, outputs are additionally saved to `path_out` and
+`path_outliers`.
 
 ## Details
 

@@ -47,7 +47,7 @@
 - [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
   : SERRF Normalization
 - [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md)
-  : Normalize feature Data Using Residual Mixed Models
+  : Normalize Feature Data Using Residual Mixed Models
 - [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
   : PCA-Based Outlier Detection Using LOF
 - [`parse_mass_rt()`](https://iarcbiostat.github.io/OmicsProcessing/reference/parse_mass_rt.md)

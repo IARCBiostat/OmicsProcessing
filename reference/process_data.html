@@ -100,7 +100,7 @@ and case-control data handling.</p>
 
 
 <dt id="arg-data-meta-features">data_meta_features<a class="anchor" aria-label="anchor" href="#arg-data-meta-features"></a></dt>
-<dd><p>A data frame containing metadata for the features, including information such as limit of detection and missingness percentage.</p></dd>
+<dd><p>Optional data frame containing metadata for the features, including information such as limit of detection and missingness percentage. Required for <code>imputation_method = "LOD"</code>; optional for <code>plate_correction = TRUE</code> (auto-built from feature column names in <code>data</code> when omitted).</p></dd>
 
 
 <dt id="arg-data-meta-samples">data_meta_samples<a class="anchor" aria-label="anchor" href="#arg-data-meta-samples"></a></dt>
@@ -168,23 +168,46 @@ and case-control data handling.</p>
 
 
 <dt id="arg-plate-correction">plate_correction<a class="anchor" aria-label="anchor" href="#arg-plate-correction"></a></dt>
-<dd><p>A logical flag indicating whether plate correction should be performed. Default is <code>FALSE</code>.</p></dd>
+<dd><p>Logical; if <code>TRUE</code>, performs linear mixed-model
+plate/batch correction via <code><a href="normalization_residualMixedModels.html">normalization_residualMixedModels()</a></code>. For each
+feature <code>Y</code>, fits <code>Y ~ fixed_to_keep + fixed_to_remove + (1 | random)</code>
+using <code><a href="https://rdrr.io/pkg/lme4/man/lmer.html" class="external-link">lme4::lmer()</a></code> (or <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code> with <code>varIdent</code>
+weights when <code>col_HeteroSked</code> is supplied), and reconstructs the
+normalised values as the fitted contribution of <code>cols_listFixedToKeep</code>
+plus the model residuals – removing random effects and unwanted fixed
+effects while retaining biological signal. Requires <code>data_meta_samples</code>
+containing all referenced covariates; when <code>data_meta_features</code> and
+<code>col_features</code> are supplied, only the feature ID column is used to
+match feature columns in <code>data</code> (other feature metadata columns are
+not used by the mixed model). Default is <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-cols-listrandom">cols_listRandom<a class="anchor" aria-label="anchor" href="#arg-cols-listrandom"></a></dt>
-<dd><p>A string or vector specifying columns in <code>data_meta_samples</code> to be treated as random effects in plate correction (e.g., <code>"batch_plate"</code>).</p></dd>
+<dd><p>Character string or vector specifying column(s) in
+<code>data_meta_samples</code> modelled as random intercepts and <strong>removed</strong>
+(e.g., technical grouping variables such as <code>"plate"</code>, <code>"batch"</code>,
+or <code>"batch_plate"</code>).</p></dd>
 
 
 <dt id="arg-cols-listfixedtokeep">cols_listFixedToKeep<a class="anchor" aria-label="anchor" href="#arg-cols-listfixedtokeep"></a></dt>
-<dd><p>A vector specifying columns in <code>data_meta_samples</code> to be treated as fixed effects in plate correction and retained in the model (e.g., <code>c("Center", "Country")</code>).</p></dd>
+<dd><p>Character vector specifying column(s) in
+<code>data_meta_samples</code> modelled as fixed effects whose effects are
+<strong>retained</strong> in the normalised output (e.g., biological or study-design
+covariates such as <code>c("age", "center")</code> or <code>c("Center", "Country")</code>).</p></dd>
 
 
 <dt id="arg-cols-listfixedtoremove">cols_listFixedToRemove<a class="anchor" aria-label="anchor" href="#arg-cols-listfixedtoremove"></a></dt>
-<dd><p>A vector specifying columns in <code>data_meta_samples</code> to be treated as fixed effects in plate correction and removed from the model. Default is <code>NULL</code>.</p></dd>
+<dd><p>Optional character vector specifying column(s)
+in <code>data_meta_samples</code> modelled as fixed effects and <strong>removed</strong>
+(e.g., nuisance covariates such as <code>"sex"</code> or <code>"fasting_status"</code>).
+Default is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-col-heterosked">col_HeteroSked<a class="anchor" aria-label="anchor" href="#arg-col-heterosked"></a></dt>
-<dd><p>A string specifying the column in <code>data_meta_samples</code> to be used for heteroskedasticity correction.</p></dd>
+<dd><p>Optional character scalar specifying a grouping column
+in <code>data_meta_samples</code> (which must also be included in
+<code>cols_listRandom</code>) for which group-specific residual variances are
+modelled via <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code>. Default is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-centre-scale">centre_scale<a class="anchor" aria-label="anchor" href="#arg-centre-scale"></a></dt>
@@ -201,7 +224,13 @@ and case-control data handling.</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>The processed data is returned and saved as a <code>.rds</code> file to the specified output directory.</p>
+    <p>A list containing the processed feature data (<code>df_features</code>),
+filtered sample and feature metadata (<code>df_meta_samples</code>,
+<code>df_meta_features</code>), and excluded IDs (<code>id_exclusions</code>). When
+<code>outlier = TRUE</code>, the list also includes the PCA + LOF pair plot
+(<code>plot_samples_outlier</code>) and the standalone PC1 vs PC2 scatter plot
+(<code>plot_samples_outlier_pc1_pc2</code>). When <code>save = TRUE</code>, outputs
+are additionally saved to <code>path_out</code> and <code>path_outliers</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>

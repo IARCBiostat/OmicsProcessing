@@ -114,7 +114,9 @@ after filtering.</p></dd>
 
 
 <dt id="arg-return-ggplots">return_ggplots<a class="anchor" aria-label="anchor" href="#arg-return-ggplots"></a></dt>
-<dd><p>Logical; if <code>TRUE</code>, returns a named list of ggplots per stratum.</p></dd>
+<dd><p>Logical; if <code>TRUE</code>, returns named lists of per-stratum
+PCA pair plots (<code>plot_samples_outlier</code>) and standalone PC1 vs PC2 scatter
+plots (<code>plot_samples_outlier_pc1_pc2</code>).</p></dd>
 
 
 <dt id="arg-strata">strata<a class="anchor" aria-label="anchor" href="#arg-strata"></a></dt>
@@ -128,11 +130,14 @@ after filtering.</p></dd>
     <p>A list with:</p><dl><dt>df_filtered</dt>
 <dd><p><code>df</code> with detected outlier rows removed (QC rows always retained).</p></dd>
 
+<dt>plot_samples_outlier</dt>
+<dd><p>If <code>return_ggplots = TRUE</code>, a named list of PCA pair plots per stratum; otherwise <code>NULL</code>.</p></dd>
+
+<dt>plot_samples_outlier_pc1_pc2</dt>
+<dd><p>If <code>return_ggplots = TRUE</code>, a named list of standalone PC1 vs PC2 scatter plots per stratum; otherwise <code>NULL</code>.</p></dd>
+
 <dt>excluded_ids</dt>
 <dd><p>Character vector of row names removed (union across strata).</p></dd>
-
-<dt>plot_samples_outlier</dt>
-<dd><p>If <code>return_ggplots = TRUE</code>, a named list of ggplot objects per stratum; otherwise <code>NULL</code>.</p></dd>
 
 
 </dl></div>
@@ -228,6 +233,9 @@ are restored in the returned data.</p></li>
 <span class="r-out co"><span class="r-pr">#&gt;</span> s6 NA NA     B</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $plot_samples_outlier</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> </span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> $plot_samples_outlier_pc1_pc2</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> NULL</span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> $excluded_ids</span>

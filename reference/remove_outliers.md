@@ -65,7 +65,9 @@ remove_outliers(
 
 - return_ggplots:
 
-  Logical; if `TRUE`, returns a named list of ggplots per stratum.
+  Logical; if `TRUE`, returns named lists of per-stratum PCA pair plots
+  (`plot_samples_outlier`) and standalone PC1 vs PC2 scatter plots
+  (`plot_samples_outlier_pc1_pc2`).
 
 - strata:
 
@@ -82,14 +84,19 @@ A list with:
 
   `df` with detected outlier rows removed (QC rows always retained).
 
+- plot_samples_outlier:
+
+  If `return_ggplots = TRUE`, a named list of PCA pair plots per
+  stratum; otherwise `NULL`.
+
+- plot_samples_outlier_pc1_pc2:
+
+  If `return_ggplots = TRUE`, a named list of standalone PC1 vs PC2
+  scatter plots per stratum; otherwise `NULL`.
+
 - excluded_ids:
 
   Character vector of row names removed (union across strata).
-
-- plot_samples_outlier:
-
-  If `return_ggplots = TRUE`, a named list of ggplot objects per
-  stratum; otherwise `NULL`.
 
 ## Details
 
@@ -190,6 +197,9 @@ remove_outliers(
 #> s6 NA NA     B
 #> 
 #> $plot_samples_outlier
+#> NULL
+#> 
+#> $plot_samples_outlier_pc1_pc2
 #> NULL
 #> 
 #> $excluded_ids

@@ -30,7 +30,8 @@ expects up to three input data frames:
 2.  **Feature metadata** (`data_meta_features`): contains a feature ID
     column matching the feature column names in `data`, plus
     feature-level information (e.g., `%` missing, `LOD`). Required for
-    `LOD` imputation and plate correction.
+    `LOD` imputation; optional for plate correction (auto-built from the
+    feature columns of `data` when omitted).
 3.  **Sample metadata** (`data_meta_samples`): contains the sample ID
     column matching `data`, plus sample-level covariates (e.g., `plate`,
     `batch`, `age`, `sex`, `center`, or case-control matching IDs).
@@ -41,8 +42,12 @@ It returns a list containing:
 1.  `df_features`: processed feature data frame
 2.  `df_meta_samples`: filtered sample metadata
 3.  `df_meta_features`: filtered feature metadata
-4.  `plot_samples_outlier`: PCA/LOF outlier plot (when `outlier = TRUE`)
-5.  `id_exclusions`: a list of excluded IDs:
+4.  `plot_samples_outlier`: PCA + LOF pair plot (up to the first 10 PCs)
+    with outliers flagged by shape as triangles (when `outlier = TRUE`)
+5.  `plot_samples_outlier_pc1_pc2`: standalone PC1 vs PC2 scatter plot
+    with outliers flagged as triangles and labelled by sample ID (when
+    `outlier = TRUE`)
+6.  `id_exclusions`: a list of excluded IDs:
     - `id_features_exclude`: feature IDs excluded for extreme feature
       missingness
     - `id_samples_exclude`: sample IDs excluded for extreme sample
@@ -220,10 +225,10 @@ data_processed <- process_data(
 #> ## Imputation using mean 
 #> # Outlier exclusion using PCA and LOF 
 #> ## Excluded 3 sample(s)
-#> ## Creating sample outlier plot
+#> ## Creating sample outlier plots
 #> ### total feature(s) excluded = 10 
 #> ### total sample(s) excluded = 27 
-#> # returning a list of data, outlier plot, and exclusion IDs
+#> # returning a list of data, outlier plots, and exclusion IDs
 
 data_processed$id_exclusions$id_samples_outlier
 #> [1] "PROT_018" "PROT_095" "PROT_172"
@@ -231,8 +236,21 @@ data_processed$id_exclusions$id_samples_outlier
 
 When `outlier = TRUE`,
 [`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md)
-also returns a PCA pair plot coloured by each sample’s Local Outlier
-Factor (LOF):
+returns two diagnostic plots coloured by each sample’s Local Outlier
+Factor (LOF) with detected outliers flagged as triangles:
+
+- `data_processed$plot_samples_outlier`: a PCA pair plot (up to the
+  first 10 PCs).
+- `data_processed$plot_samples_outlier_pc1_pc2`: a standalone PC1 vs PC2
+  scatter plot with percentage variance explained on the axes and
+  detected outlier sample IDs labelled directly on the plot.
+
+``` r
+
+data_processed$plot_samples_outlier_pc1_pc2
+```
+
+![](process_data_files/figure-html/outlier-plot-pc1-pc2-1.png)
 
 ``` r
 
@@ -243,14 +261,46 @@ data_processed$plot_samples_outlier
 
 ### Plate correction
 
-You can perform linear mixed-model plate/batch correction via
+Plate and batch correction removes unwanted technical variation while
+preserving biological signal using per-feature linear mixed models via
 [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md)
-by providing sample and feature metadata tables. Random effects
-(`cols_listRandom`) and unwanted fixed effects
-(`cols_listFixedToRemove`) are removed, while biological covariates in
-`cols_listFixedToKeep` are preserved. If your study also records
-injection run order, you can visually inspect before/after feature
-profiles with
+(Viallon et al., 2021).
+
+**What the model does:** For each feature $`Y`$, the function fits
+
+``` math
+Y \sim \text{fixed\_to\_keep} + \text{fixed\_to\_remove} + (1 \mid \text{random})
+```
+
+using [`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) (or
+[`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) with `varIdent`
+variance weights when `col_HeteroSked` is supplied to allow different
+residual variances across a grouping variable). Each normalised feature
+is then reconstructed as the fitted contribution of
+`cols_listFixedToKeep` plus the model residuals – removing the estimated
+random effects and `cols_listFixedToRemove` fixed effects while
+retaining biological variation.
+
+**Which variables go into each argument:**
+
+- `cols_listRandom`: technical grouping variables modelled as random
+  intercepts and **removed** (e.g., `"plate"`, `"batch"`, or nested
+  `c("batch", "plate")`).
+- `cols_listFixedToKeep`: biological or study-design covariates modelled
+  as fixed effects whose signal is **retained** in the normalised output
+  (e.g., `c("age", "center")`, `"bmi"`, `"country"`).
+- `cols_listFixedToRemove`: nuisance variables modelled as fixed effects
+  and **removed** (e.g., `"sex"`, `"fasting_status"`, or a low-level
+  technical covariate).
+- `col_HeteroSked` *(optional)*: a grouping column (must also appear in
+  `cols_listRandom`) across which residual variance is allowed to differ
+  via [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html).
+
+Note that inside the mixed model, `data_meta_features` is used solely to
+match feature IDs against the column names of `data` (its other metadata
+columns such as `LOD` or `missing_pct` are not used by the mixed model).
+If your study also records injection run order, you can visually inspect
+before/after feature profiles with
 [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md):
 
 ``` r
@@ -295,6 +345,35 @@ data_processed$id_exclusions
 #> 
 #> $id_samples_casecontrol
 #> NULL
+```
+
+#### Plate correction without feature metadata
+
+When running plate correction without `"LOD"` imputation, supplying
+`data_meta_features` (and `col_features`) is optional — if omitted,
+[`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md)
+automatically builds the feature list from the columns of `data`
+(provide `data_meta_features` and `col_features` only if you want to
+restrict which features are normalised or also run `"LOD"` imputation):
+
+``` r
+
+plate_only <- process_data(
+  data = data_features,
+  data_meta_samples = data_meta_samples,
+  col_samples = "sample_id",
+  plate_correction = TRUE,
+  cols_listRandom = c("plate"),
+  cols_listFixedToKeep = c("age", "center"),
+  cols_listFixedToRemove = c("sex"),
+  col_HeteroSked = NULL
+)
+```
+
+``` r
+
+dim(plate_only$df_features)
+#> [1] 210  41
 ```
 
 ### Matched case-control handling
@@ -355,12 +434,12 @@ metab_processed <- process_data(
 #> ## Transformation using InvRank 
 #> # Outlier exclusion using PCA and LOF 
 #> ## Excluded 3 sample(s)
-#> ## Creating sample outlier plot
+#> ## Creating sample outlier plots
 #> # Filter for case control status 
 #> ## Excluded 6 samples due to already excluded matched caseset 
 #> ### total feature(s) excluded = 4 
 #> ### total sample(s) excluded = 14 
-#> # returning a list of data, outlier plot, and exclusion IDs
+#> # returning a list of data, outlier plots, and exclusion IDs
 
 metab_processed$id_exclusions
 #> $id_features_exclude
@@ -385,8 +464,8 @@ point of the transformation, regardless of whether
 `centre_scale = TRUE`.
 
 The processed data, the IDs for excluded samples and features, and the
-outlier plot can be saved to disk by setting `save = TRUE` and providing
-output directories via `path_out = "path/to/directory/"` and
+outlier plots can be saved to disk by setting `save = TRUE` and
+providing output directories via `path_out = "path/to/directory/"` and
 `path_outliers = "path/to/directory/exclusions/"`.
 
 ## References

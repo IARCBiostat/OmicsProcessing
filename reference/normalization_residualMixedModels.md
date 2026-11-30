@@ -1,11 +1,16 @@
-# Normalize feature Data Using Residual Mixed Models
+# Normalize Feature Data Using Residual Mixed Models
 
-This function normalizes feature data by removing unwanted effects using
-mixed models. It accounts for random effects and fixed effects specified
-by the user, and optionally corrects for heteroskedasticity. Residuals
-are calculated with
+Normalises omics feature data by fitting a per-feature linear mixed
+model (`Y ~ listFixedToKeep + listFixedToRemove + (1 | listRandom)`) via
+[`lme4::lmer()`](https://rdrr.io/pkg/lme4/man/lmer.html) (or
+[`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html) with `varIdent`
+variance weights when `HeteroSked` is supplied), and reconstructing each
+feature as the fitted contribution of `listFixedToKeep` plus the model
+residuals. This removes technical random effects (`listRandom`) and
+unwanted fixed effects (`listFixedToRemove`) while preserving biological
+covariates (`listFixedToKeep`). Residuals are computed with
 [`FUNnormalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/FUNnormalization_residualMixedModels.md).
-The method is details in <https://www.mdpi.com/2218-1989/11/9/631>
+The method is detailed in <https://www.mdpi.com/2218-1989/11/9/631>.
 
 ## Usage
 
@@ -24,7 +29,7 @@ normalization_residualMixedModels(
 
 - list:
 
-  A list containing the following elements:
+  A named list containing three elements:
 
   data_features
 
@@ -45,64 +50,48 @@ normalization_residualMixedModels(
 
   data_samples
 
-  :   A data frame or tibble of dimensions n x (K+d) with:
-
-      n
-
-      :   Number of observations.
-
-      K
-
-      :   Number of unique identifiers.
-
-      d
-
-      :   Additional variables useful in final analysis (e.g., country,
-          age, BMI).
+  :   A data frame or tibble of dimensions n x (K+d) containing the
+      sample identifier(s) and all covariates referenced in
+      `listRandom`, `listFixedToKeep`, `listFixedToRemove`, and
+      `HeteroSked`.
 
   data_meta_features
 
-  :   A p x 3 matrix indicating each feature's Name, Class, and Type.
+  :   A data frame containing at least a `Name` column listing the
+      feature column names in `data_features` to be normalised (other
+      metadata columns are not used by the mixed model).
 
 - identifier:
 
-  A character vector of strings indicating the names of variables used
-  for unique identification of individuals.
+  A character vector of column name(s) uniquely identifying samples in
+  both `data_features` and `data_samples`.
 
 - listRandom:
 
-  A character vector of strings containing variable names modeled as
-  random effects to be removed. If not NULL, should be either of length
-  1 or contain nested variables.
+  Character vector of column name(s) in `data_samples` modelled as
+  random intercepts and **removed** (e.g., `"plate"`, `"batch"`, or
+  nested grouping variables).
 
 - listFixedToKeep:
 
-  A character vector of strings containing variable names modeled as
-  fixed effects to be kept.
+  Character vector of column name(s) in `data_samples` modelled as fixed
+  effects whose contribution is **retained** in the normalised output
+  (e.g., biological covariates such as `c("age", "center")`).
 
 - listFixedToRemove:
 
-  A character vector of strings containing variable names modeled as
-  fixed effects to be removed.
+  Optional character vector of column name(s) in `data_samples` modelled
+  as fixed effects and **removed** (e.g., nuisance covariates such as
+  `"sex"` or `"fasting_status"`).
 
 - HeteroSked:
 
-  A string or NULL. If not NULL, the name of the variable for which
-  heteroskedasticity will be accounted for. Must be included in
-  `listRandom`.
+  Optional character scalar naming a grouping column in `data_samples`
+  (must also be in `listRandom`) for which group-specific residual
+  variances are modelled via
+  [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html).
 
 ## Value
 
-A list with:
-
-- data:
-
-  A tibble with unwanted variation removed.
-
-- data_samples:
-
-  The input 'data_samples' data frame, ordered by IdentifierPipeline.
-
-- data_meta_features:
-
-  The input 'data_meta_features' matrix.
+A tibble containing the sample identifier column(s) and the normalised
+feature columns in the same column order as `list$data_features`.

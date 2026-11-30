@@ -2,8 +2,10 @@
 
 Performs Principal Component Analysis (PCA) on a data frame and
 identifies sample outliers using the Local Outlier Factor (LOF) method.
-Optionally returns a `ggplot2` pair plot of the PCA scores coloured by
-LOF. Samples detected as outliers are removed from the returned data.
+Optionally returns a pair plot of up to the first 10 principal
+components and a standalone PC1 vs PC2 scatter plot, both coloured by
+LOF with outliers flagged by point shape (triangles). Samples detected
+as outliers are removed from the returned data.
 
 ## Usage
 
@@ -20,8 +22,8 @@ outlier_pca_lof(df, return_ggplot = TRUE, verbose = TRUE)
 
 - return_ggplot:
 
-  Logical; if `TRUE`, returns a `ggplot2` pair plot highlighting
-  outliers.
+  Logical; if `TRUE`, returns the PCA pair plot and standalone PC1 vs
+  PC2 scatter plot highlighting outliers.
 
 - verbose:
 
@@ -38,8 +40,18 @@ A list with the following elements:
 
 - plot_samples_outlier:
 
-  A `ggplot2` object showing PCA and LOF scores, or `NULL` if
-  `return_ggplot = FALSE` or if missing values were found.
+  A
+  [`GGally::ggpairs`](https://ggobi.github.io/ggally/reference/ggpairs.html)
+  plot object showing PCA pairs coloured by LOF with outliers flagged as
+  triangles, or `NULL` if `return_ggplot = FALSE`, fewer than 2 PCs are
+  available, or missing values were found.
+
+- plot_samples_outlier_pc1_pc2:
+
+  A `ggplot2` scatter plot of PC1 vs PC2 coloured by LOF with outliers
+  flagged as triangles and labelled by sample ID, or `NULL` if
+  `return_ggplot = FALSE`, fewer than 2 PCs are available, or missing
+  values were found.
 
 - id_samples_outlier:
 
@@ -53,6 +65,7 @@ if (FALSE) { # \dontrun{
 result <- outlier_pca_lof(df = my_data)
 head(result$df)
 print(result$plot_samples_outlier)
+print(result$plot_samples_outlier_pc1_pc2)
 result$id_samples_outlier
 } # }
 ```
