@@ -783,8 +783,8 @@ transform_data <- function(
   }
   ## Log10 ====
   else if (transformation_method == "Log10") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* log10 not possible as negative values present. Transformation will be skipped.\n")
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* log10 not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
       return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
     } else {
       cat("## Transformation using Log10 \n")
@@ -795,8 +795,8 @@ transform_data <- function(
   }
   ## Log10Capped ====
   else if (transformation_method == "Log10Capped") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* Log10Capped not possible as negative values present. Transformation will be skipped.\n")
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* Log10Capped not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
       return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
     } else {
       cat("## Transformation using Log10Capped \n")
@@ -811,8 +811,8 @@ transform_data <- function(
 
   ## Log10ExclExtremes ====
   else if (transformation_method == "Log10ExclExtremes") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* Log10ExclExtremes not possible as negative values present. Transformation will be skipped.\n")
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* Log10ExclExtremes not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
       return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
     } else {
       cat("## Transformation using Log10ExclExtremes \n")
