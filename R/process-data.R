@@ -10,7 +10,7 @@
 #' @param data_meta_samples A data frame containing metadata for the samples, including information necessary for plate correction and case-control analysis.
 #' @param col_samples A string specifying the column name in \code{data} that contains sample IDs (e.g., \code{"Idepic_Bio"}).
 #' @param col_features A string specifying the column name in \code{data_meta_features} that contains feature IDs, which should match the column names of \code{data} (e.g., \code{"UNIPROT"}).
-#' @param save A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}/.
+#' @param save A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}.
 #' @param path_out A string specifying the output directory where the processed data will be saved.
 #' @param path_outliers A string specifying the output directory where outlier information will be saved.
 #' @param exclusion_extreme_feature A logical flag indicating whether to exclude features with extreme missingness. Default is \code{FALSE}.
@@ -194,6 +194,9 @@ process_data <- function(
     plot_samples_outlier <- list_outliers$plot_samples_outlier
     plot_samples_outlier_pc1_pc2 <- list_outliers$plot_samples_outlier_pc1_pc2
     id_samples_outlier <- list_outliers$id_samples_outlier
+    if (is.null(id_samples_outlier)) {
+      LABEL_outlier <- "FALSE"
+    }
   } else {
     plot_samples_outlier <- NULL
     plot_samples_outlier_pc1_pc2 <- NULL
@@ -214,6 +217,7 @@ process_data <- function(
     )
 
     df <- list_casecontrol$df
+    df_meta_samples <- list_casecontrol$df_meta_samples
     id_samples_casecontrol <- list_casecontrol$id_samples_casecontrol
   } else {
     id_samples_casecontrol <- NULL
@@ -322,17 +326,23 @@ process_data <- function(
 
   # save ====
   if (save) {
+    if (is.null(path_out) || !is.character(path_out) || length(path_out) != 1L || !nzchar(path_out)) {
+      stop("* 'path_out' must be a non-empty directory path when 'save = TRUE'.")
+    }
+    if (is.null(path_outliers) || !is.character(path_outliers) || length(path_outliers) != 1L || !nzchar(path_outliers)) {
+      stop("* 'path_outliers' must be a non-empty directory path when 'save = TRUE'.")
+    }
     cat("# Saving to: ", path_out, "\n")
     ## save outlier figure ====
     if (LABEL_outlier) {
       cat("## saving outlier plots \n")
       if (!is.null(plot_samples_outlier)) {
-        grDevices::tiff(paste0(path_outliers, "plot-outliers_", LABEL, ".tiff"), width = 1200, height = 600, units = "px")
+        grDevices::tiff(file.path(path_outliers, paste0("plot-outliers_", LABEL, ".tiff")), width = 1200, height = 600, units = "px")
         print(plot_samples_outlier)
         grDevices::dev.off()
       }
       if (!is.null(plot_samples_outlier_pc1_pc2)) {
-        grDevices::tiff(paste0(path_outliers, "plot-outliers-pc1-pc2_", LABEL, ".tiff"), width = 800, height = 600, units = "px")
+        grDevices::tiff(file.path(path_outliers, paste0("plot-outliers-pc1-pc2_", LABEL, ".tiff")), width = 800, height = 600, units = "px")
         print(plot_samples_outlier_pc1_pc2)
         grDevices::dev.off()
       }
@@ -340,13 +350,13 @@ process_data <- function(
 
     ## save excluded IDs ====
     cat("## saving exclusion info \n")
-    save(id_exclusions, file = paste0(path_outliers, "id-exclusions_", LABEL, ".rda"))
+    save(id_exclusions, file = file.path(path_outliers, paste0("id-exclusions_", LABEL, ".rda")))
 
     ## save feature data ====
     cat("## saving feature data \n")
     df_processed <- df %>%
       tibble::rownames_to_column(col_samples)
-    save(df_processed, file = paste0(path_out, "data-features_", LABEL, ".rda"))
+    save(df_processed, file = file.path(path_out, paste0("data-features_", LABEL, ".rda")))
   }
   # return ====
   if (LABEL_outlier) {

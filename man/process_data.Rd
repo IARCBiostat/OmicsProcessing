@@ -44,7 +44,7 @@ process_data(
 
 \item{col_features}{A string specifying the column name in \code{data_meta_features} that contains feature IDs, which should match the column names of \code{data} (e.g., \code{"UNIPROT"}).}
 
-\item{save}{A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}/.}
+\item{save}{A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}.}
 
 \item{path_out}{A string specifying the output directory where the processed data will be saved.}
 
