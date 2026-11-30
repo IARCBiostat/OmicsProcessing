@@ -68,7 +68,7 @@ run_rf_imputation <- function(df, target_cols, control_RF = list()) {
     rf_args_full <- utils::modifyList(rf_defaults, control_RF)
 
     n_cores <- rf_args_full$n_cores
-    if (is.null(n_cores) || !is.numeric(n_cores) || n_cores <= 1) {
+    if (is.null(n_cores) || !is.numeric(n_cores) || length(n_cores) != 1L || is.na(n_cores) || n_cores <= 1) {
         n_cores <- 1
         rf_args_full$parallelize <- "no"
     }
@@ -76,32 +76,26 @@ run_rf_imputation <- function(df, target_cols, control_RF = list()) {
     if (rf_args_full$parallelize != "no") {
         n_cores <- min(n_cores, length(target_cols))
         cl <- register_cluster(n_cores)
+        on.exit(unregister_cluster(cl), add = TRUE)
         message(paste0("Running missForest::missForest in parallel with ", n_cores, " cores."))
     } else {
         cl <- NULL
         message("Running missForest::missForest in sequential mode (parallelize = 'no').")
     }
 
-
     rf_args <- filter_function_args(rf_args_full, missForest::missForest)
 
     rf_result <- do.call(missForest::missForest, rf_args)
 
-    if (!is.null(cl)) {
-        unregister_cluster(cl)
-    }
-
     oob <- rf_result$OOBerror
-    if (!is.null(oob) && is.numeric(oob) && length(oob) == length(target_cols)) {
-        feature_oob <- stats::setNames(as.numeric(oob), target_cols)
-    } else if (!is.null(oob) && is.matrix(oob) && nrow(oob) > 0) {
+    if (!is.null(oob) && is.matrix(oob) && nrow(oob) > 0 && ncol(oob) == length(target_cols)) {
         # fallback if it's a matrix (older missForest versions)
-        oob_df <- as.data.frame(oob)
-        colnames(oob_df) <- target_cols
-        feature_oob <- oob_df[nrow(oob_df), , drop = TRUE]
+        feature_oob <- stats::setNames(as.numeric(oob[nrow(oob), ]), target_cols)
+    } else if (!is.null(oob) && is.numeric(oob) && !is.matrix(oob) && length(oob) == length(target_cols)) {
+        feature_oob <- stats::setNames(as.numeric(oob), target_cols)
     } else {
         warning("No valid OOBError returned from missForest.")
-        feature_oob <- stats::setNames(rep(NA, length(target_cols)), target_cols)
+        feature_oob <- stats::setNames(rep(NA_real_, length(target_cols)), target_cols)
     }
 
     list(imputed = rf_result$ximp, oob = feature_oob)

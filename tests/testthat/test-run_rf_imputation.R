@@ -80,3 +80,59 @@ test_that("returns NA for OOB when not available", {
         }
     )
 })
+
+test_that("run_rf_imputation handles n_cores = NA_integer_ without crashing", {
+    df <- generate_test_df(n = 20, na_frac = 0.2)$df
+    expect_message(
+        res <- run_rf_imputation(
+            df,
+            target_cols = c("A", "B", "C"),
+            control_RF = list(n_cores = NA_integer_, ntree = 10, maxiter = 1, verbose = FALSE)
+        ),
+        "sequential mode"
+    )
+    expect_false(anyNA(res$imputed))
+})
+
+test_that("run_rf_imputation matrix OOBerror fallback returns a named numeric vector", {
+    mock_missForest <- function(xmis, maxiter = 10, ntree = 100, variablewise = FALSE,
+                                verbose = FALSE, mtry = 1, parallelize = "no", ...) {
+        list(
+            ximp = data.frame(a = 1:4, b = 4:7),
+            OOBerror = matrix(c(0.2, 0.1, 0.3, 0.05), nrow = 2)
+        )
+    }
+    testthat::with_mocked_bindings(
+        missForest = mock_missForest,
+        .package = "missForest",
+        {
+            df <- data.frame(a = c(NA, 2, 3, 4), b = c(4, NA, 6, 7))
+            res <- run_rf_imputation(df, c("a", "b"))
+            expect_true(is.numeric(res$oob))
+            expect_false(is.list(res$oob))
+            expect_named(res$oob, c("a", "b"))
+            expect_equal(unname(res$oob), c(0.1, 0.05))
+        }
+    )
+})
+
+test_that("run_rf_imputation cleans up parallel cluster via on.exit when missForest errors", {
+    before_conns <- nrow(showConnections())
+    mock_missForest_err <- function(xmis, maxiter = 10, ntree = 100, variablewise = FALSE,
+                                    verbose = FALSE, mtry = 1, parallelize = "no", ...) {
+        stop("simulated missForest failure")
+    }
+    testthat::with_mocked_bindings(
+        missForest = mock_missForest_err,
+        .package = "missForest",
+        {
+            df <- data.frame(a = c(NA, 2, 3, 4), b = c(4, NA, 6, 7))
+            expect_error(
+                run_rf_imputation(df, c("a", "b"), control_RF = list(parallelize = "variables", n_cores = 2)),
+                "simulated missForest failure"
+            )
+        }
+    )
+    expect_equal(nrow(showConnections()), before_conns)
+    expect_identical(foreach::getDoParName(), "doSEQ")
+})
