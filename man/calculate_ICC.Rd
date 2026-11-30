@@ -7,19 +7,24 @@
 calculate_ICC(df, id_samples, id_qc)
 }
 \arguments{
-\item{df}{A data frame where rows = features and columns = samples
-column names should be sample IDs; row names should be feature IDs}
+\item{df}{A data frame where rows = features and columns = samples.
+Column names should be sample IDs; row names should be feature IDs.}
 
 \item{id_samples}{A vector of column names or indices representing the sample columns in \code{df}.}
 
 \item{id_qc}{A vector of column names or indices representing the quality control columns in \code{df}.}
 }
 \value{
-A named numeric vector of ICC values for each row in \code{df}.
+A named numeric vector of ICC values for each row in \code{df} (\code{NA} for features where the mixed model fails to converge).
 }
 \description{
-This function calculates the Intraclass Correlation Coefficient (ICC) for a set of samples and quality controls
-using a linear mixed-effects model.
-From: https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/
-Based on: https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R
+Calculates the Intraclass Correlation Coefficient (ICC) for a set of samples
+and quality controls using a linear mixed-effects model.
+
+Note that, unlike most functions in \pkg{OmicsProcessing}, \code{df} is
+oriented with \strong{features in rows and samples in columns} (matching the
+reference implementation).
+
+From: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/}
+Based on: \url{https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R}
 }
