@@ -375,23 +375,23 @@ process_data <- function(
 #' It verifies that necessary columns are present based on specified exclusion flags.
 #'
 #' @param data Data frame containing sample data, which must include `col_samples`.
-#' @param data_meta_features Data frame containing feature metadata, which must include
-#'        `col_features`
-#' @param data_meta_samples Data frame containing sample metadata, which must include
-#'        `col_samples`
+#' @param data_meta_features Optional data frame containing feature metadata, which must include
+#'        `col_features` when `col_features` is supplied.
+#' @param data_meta_samples Optional data frame containing sample metadata, which must include
+#'        `col_samples` when provided.
 #' @param col_samples Character vector specifying the column name(s) in `data` representing sample IDs.
 #' @param col_features Character string specifying the column name in `data_meta_features` representing
 #'        feature IDs (optional, only checked if provided).
 #' @param exclusion_extreme_feature Logical; if `TRUE`, `missing_pct_feature`
-#'        must be provided and exist in `data_meta_features`.
+#'        must be provided as a numeric threshold in `[0, 1]`.
 #' @param exclusion_extreme_sample Logical; if `TRUE`, `missing_pct_sample`
-#'        must be provided and exist in `data_meta_samples`.
-#' @param missing_pct_feature Numeric value indicating the acceptable percentage of missing data for features
+#'        must be provided as a numeric threshold in `[0, 1]`.
+#' @param missing_pct_feature Numeric value in `[0, 1]` indicating the acceptable proportion of missing data for features
 #'        (required if `exclusion_extreme_feature` is `TRUE`).
-#' @param missing_pct_sample Numeric value indicating the acceptable percentage of missing data for samples
+#' @param missing_pct_sample Numeric value in `[0, 1]` indicating the acceptable proportion of missing data for samples
 #'        (required if `exclusion_extreme_sample` is `TRUE`).
 #'
-#' @return Logical; `TRUE` if all required columns are present, otherwise an error is raised.
+#' @return Logical; `TRUE` if all checks pass, otherwise an error is raised.
 #'
 #' @export
 data_check <- function(
@@ -410,22 +410,31 @@ data_check <- function(
     stop("Sample ID column is missing.")
   }
 
+  # Check if col_samples exists in data_meta_samples when provided
+  if (!is.null(data_meta_samples) && !all(required_columns_data %in% colnames(data_meta_samples))) {
+    stop("The specified 'col_samples' does not exist in 'data_meta_samples'.")
+  }
+
   # Check if the col_features column exists in data_meta_features
-  if (!is.null(col_features) && !col_features %in% colnames(data_meta_features)) {
+  if (!is.null(col_features) && (is.null(data_meta_features) || !col_features %in% colnames(data_meta_features))) {
     stop("The specified 'col_features' does not exist in 'data_meta_features'.")
   }
 
-  # Check if metadata columns exist for feature exclusions
+  # Check numeric threshold for feature exclusions
   if (exclusion_extreme_feature) {
-    if (is.null(missing_pct_feature)) {
-      stop("'missing_pct_feature' must be provided when 'exclusion_extreme_feature' is TRUE.")
+    if (is.null(missing_pct_feature) || !is.numeric(missing_pct_feature) ||
+        length(missing_pct_feature) != 1L || is.na(missing_pct_feature) ||
+        missing_pct_feature < 0 || missing_pct_feature > 1) {
+      stop("'missing_pct_feature' must be a single numeric value in [0, 1] when 'exclusion_extreme_feature' is TRUE.")
     }
   }
 
-  # Check if metadata columns exist for sample exclusions
+  # Check numeric threshold for sample exclusions
   if (exclusion_extreme_sample) {
-    if (is.null(missing_pct_sample)) {
-      stop("'missing_pct_sample' must be provided when 'exclusion_extreme_sample' is TRUE.")
+    if (is.null(missing_pct_sample) || !is.numeric(missing_pct_sample) ||
+        length(missing_pct_sample) != 1L || is.na(missing_pct_sample) ||
+        missing_pct_sample < 0 || missing_pct_sample > 1) {
+      stop("'missing_pct_sample' must be a single numeric value in [0, 1] when 'exclusion_extreme_sample' is TRUE.")
     }
   }
 
