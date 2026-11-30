@@ -18,16 +18,17 @@ remove_outliers(
 \arguments{
 \item{df}{A data.frame with features in columns and samples in rows.}
 
-\item{target_cols}{Character vector of column names (or tidyselect helpers if supported by
-\code{resolve_target_cols()}). If \code{NULL}, uses \code{resolve_target_cols(df, NULL)} to infer targets.}
+\item{target_cols}{Character vector of column names, a single regular
+expression string, or \code{NULL} (all columns), resolved via
+\code{resolve_target_cols()}.}
 
-\item{is_qc}{Logical vector (length \code{nrow(df)}) marking QC rows to exclude from detection.
-Defaults to all \code{FALSE}.}
+\item{is_qc}{Logical vector (length \code{nrow(df)}, no \code{NA}s) marking QC rows to
+exclude from detection. Defaults to all \code{FALSE}.}
 
 \item{method}{Character; currently supports \code{"pca-lof-overall"} (default behavior).}
 
 \item{impute_method}{\code{NULL} (default) or \code{"half-min-value"}. When set, missing values in \code{target_cols}
-are imputed as half the minimum non-missing value—by default \strong{within each stratum}; if any
+are imputed as half the minimum non-missing value -- by default \strong{within each stratum}; if any
 stratum has a target column entirely \code{NA}, imputation is performed \strong{globally} on non-QC rows
 (see Missing-data policy).}
 
@@ -95,27 +96,35 @@ are restored in the returned data.
 }
 }
 \examples{
+set.seed(1)
+df <- data.frame(
+  f1 = c(stats::rnorm(39), 10, stats::rnorm(40)),
+  f2 = c(stats::rnorm(39), 10, stats::rnorm(40)),
+  batch = rep(c("A", "B"), each = 40)
+)
+rownames(df) <- paste0("s", seq_len(nrow(df)))
+
 # 1) No stratification
-remove_outliers(
+res1 <- remove_outliers(
   df,
-  target_cols = c("f1","f2"),
+  target_cols = c("f1", "f2"),
   impute_method = "half-min-value"
 )
 
 # 2) Stratify by a column in df
-remove_outliers(
+res2 <- remove_outliers(
   df,
-  target_cols = c("f1","f2"),
+  target_cols = c("f1", "f2"),
   strata = "batch",
   impute_method = "half-min-value"
 )
 
 # 3) Stratify by an external vector
-my_strata <- c("A", "A", "B", "B", "B", "C", "C")
-remove_outliers(
+my_strata <- rep(c("G1", "G2"), each = 40)
+res3 <- remove_outliers(
   df,
-  target_cols = c("f1","f2"),
-  strata = grp,
+  target_cols = c("f1", "f2"),
+  strata = my_strata,
   impute_method = "half-min-value"
 )
 
@@ -124,12 +133,12 @@ remove_outliers(
 df2 <- data.frame(
   f1 = c(1, 2, 3, NA, NA, NA),
   f2 = c(2, 3, 4, NA, NA, NA),
-  batch = c("A","A","A","B","B","B")
+  batch = c("A", "A", "A", "B", "B", "B")
 )
 rownames(df2) <- paste0("s", seq_len(nrow(df2)))
 remove_outliers(
   df2,
-  target_cols = c("f1","f2"),
+  target_cols = c("f1", "f2"),
   strata = "batch",
   impute_method = "half-min-value"
 )

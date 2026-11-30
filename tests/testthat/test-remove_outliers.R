@@ -191,6 +191,10 @@ test_that("remove_outliers throws error if is_qc length is invalid", {
     remove_outliers(df, target_cols = "A", is_qc = c(TRUE, FALSE)),
     "`is_qc` must be a logical vector"
   )
+  expect_error(
+    remove_outliers(df, target_cols = "A", is_qc = c(NA, rep(FALSE, nrow(df) - 1L))),
+    "`is_qc` must be a logical vector"
+  )
 })
 
 test_that("remove_outliers preserves original row order", {

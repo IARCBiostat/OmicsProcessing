@@ -33,13 +33,14 @@
 #'   are restored in the returned data.
 #'
 #' @param df A data.frame with features in columns and samples in rows.
-#' @param target_cols Character vector of column names (or tidyselect helpers if supported by
-#'   `resolve_target_cols()`). If `NULL`, uses `resolve_target_cols(df, NULL)` to infer targets.
-#' @param is_qc Logical vector (length `nrow(df)`) marking QC rows to exclude from detection.
-#'   Defaults to all `FALSE`.
+#' @param target_cols Character vector of column names, a single regular
+#'   expression string, or `NULL` (all columns), resolved via
+#'   `resolve_target_cols()`.
+#' @param is_qc Logical vector (length `nrow(df)`, no `NA`s) marking QC rows to
+#'   exclude from detection. Defaults to all `FALSE`.
 #' @param method Character; currently supports `"pca-lof-overall"` (default behavior).
 #' @param impute_method `NULL` (default) or `"half-min-value"`. When set, missing values in `target_cols`
-#'   are imputed as half the minimum non-missing value—by default **within each stratum**; if any
+#'   are imputed as half the minimum non-missing value -- by default **within each stratum**; if any
 #'   stratum has a target column entirely `NA`, imputation is performed **globally** on non-QC rows
 #'   (see Missing-data policy).
 #' @param restore_missing_values Logical; if `TRUE`, original `NA`s in `target_cols` are restored
@@ -62,27 +63,35 @@
 #' @export
 #'
 #' @examples
+#' set.seed(1)
+#' df <- data.frame(
+#'   f1 = c(stats::rnorm(39), 10, stats::rnorm(40)),
+#'   f2 = c(stats::rnorm(39), 10, stats::rnorm(40)),
+#'   batch = rep(c("A", "B"), each = 40)
+#' )
+#' rownames(df) <- paste0("s", seq_len(nrow(df)))
+#'
 #' # 1) No stratification
-#' remove_outliers(
+#' res1 <- remove_outliers(
 #'   df,
-#'   target_cols = c("f1","f2"),
+#'   target_cols = c("f1", "f2"),
 #'   impute_method = "half-min-value"
 #' )
 #'
 #' # 2) Stratify by a column in df
-#' remove_outliers(
+#' res2 <- remove_outliers(
 #'   df,
-#'   target_cols = c("f1","f2"),
+#'   target_cols = c("f1", "f2"),
 #'   strata = "batch",
 #'   impute_method = "half-min-value"
 #' )
 #'
 #' # 3) Stratify by an external vector
-#' my_strata <- c("A", "A", "B", "B", "B", "C", "C")
-#' remove_outliers(
+#' my_strata <- rep(c("G1", "G2"), each = 40)
+#' res3 <- remove_outliers(
 #'   df,
-#'   target_cols = c("f1","f2"),
-#'   strata = grp,
+#'   target_cols = c("f1", "f2"),
+#'   strata = my_strata,
 #'   impute_method = "half-min-value"
 #' )
 #'
@@ -91,12 +100,12 @@
 #' df2 <- data.frame(
 #'   f1 = c(1, 2, 3, NA, NA, NA),
 #'   f2 = c(2, 3, 4, NA, NA, NA),
-#'   batch = c("A","A","A","B","B","B")
+#'   batch = c("A", "A", "A", "B", "B", "B")
 #' )
 #' rownames(df2) <- paste0("s", seq_len(nrow(df2)))
 #' remove_outliers(
 #'   df2,
-#'   target_cols = c("f1","f2"),
+#'   target_cols = c("f1", "f2"),
 #'   strata = "batch",
 #'   impute_method = "half-min-value"
 #' )
@@ -112,8 +121,8 @@ remove_outliers <- function(df,
     if (is.null(is_qc)) {
         is_qc <- rep(FALSE, nrow(df))
     }
-    if (!is.logical(is_qc) || length(is_qc) != nrow(df)) {
-        stop("`is_qc` must be a logical vector with length nrow(df).")
+    if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
+        stop("`is_qc` must be a logical vector with length nrow(df) and no missing values.")
     }
 
     target_cols <- resolve_target_cols(df, target_cols)
