@@ -1067,9 +1067,11 @@ outlier_pca_lof <- function(
 #' @param col_samples A string specifying the column name in `df_meta_samples` to use for sample filtering (e.g., ID column).
 #'
 #' @return A list containing:
-#'   - `filtered_df`: The filtered feature data frame.
-#'   - `filtered_samples`: The filtered sample data frame.
-#'   - `excluded_ids`: A vector of IDs of excluded samples.
+#' \describe{
+#'   \item{df}{The filtered feature data frame (preserving rownames and data frame structure).}
+#'   \item{df_meta_samples}{The filtered sample metadata data frame.}
+#'   \item{id_samples_casecontrol}{A vector of IDs of excluded samples.}
+#' }
 #' @export
 filter_case_control <- function(
     df,
@@ -1086,7 +1088,6 @@ filter_case_control <- function(
     stop("* The specified 'col_case_control' does not exist in 'df_meta_samples'.")
   }
 
-
   # identify IDs with a single match
   id_exclusion_matchcaseset <- df_meta_samples %>%
     dplyr::group_by(!!rlang::sym(col_case_control)) %>%
@@ -1096,20 +1097,19 @@ filter_case_control <- function(
 
   id_exclusion_matchcaseset <- df_meta_samples %>%
     dplyr::filter(!!rlang::sym(col_case_control) %in% id_exclusion_matchcaseset) %>%
-    dplyr::pull(col_samples)
+    dplyr::pull(!!rlang::sym(col_samples))
 
   cat("## Excluded", length(id_exclusion_matchcaseset), "samples due to already excluded matched caseset \n")
 
-  # filter df
-  df <- df %>%
-    dplyr::filter(!rownames(df) %in% id_exclusion_matchcaseset)
+  # filter df while preserving rownames and 1-column data frame structure
+  df <- df[!(rownames(df) %in% id_exclusion_matchcaseset), , drop = FALSE]
 
   # filter df_meta_samples
   df_meta_samples <- df_meta_samples %>%
     dplyr::filter(!(!!rlang::sym(col_samples) %in% id_exclusion_matchcaseset))
 
-  ## Filter feature data
-  df <- df[rownames(df) %in% df_meta_samples[[col_samples]], ]
+  # filter feature data to samples present in df_meta_samples
+  df <- df[rownames(df) %in% df_meta_samples[[col_samples]], , drop = FALSE]
 
   return(list(df = df, df_meta_samples = df_meta_samples, id_samples_casecontrol = id_exclusion_matchcaseset))
 }

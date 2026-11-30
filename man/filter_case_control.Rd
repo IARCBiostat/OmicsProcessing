@@ -17,10 +17,10 @@ filter_case_control(df, df_meta_samples, col_case_control, col_samples)
 }
 \value{
 A list containing:
-\itemize{
-\item \code{filtered_df}: The filtered feature data frame.
-\item \code{filtered_samples}: The filtered sample data frame.
-\item \code{excluded_ids}: A vector of IDs of excluded samples.
+\describe{
+  \item{df}{The filtered feature data frame (preserving rownames and data frame structure).}
+  \item{df_meta_samples}{The filtered sample metadata data frame.}
+  \item{id_samples_casecontrol}{A vector of IDs of excluded samples.}
 }
 }
 \description{
