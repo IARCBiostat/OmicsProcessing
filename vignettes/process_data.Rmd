@@ -53,8 +53,12 @@ It returns a list containing:
 1. `df_features`: processed feature data frame
 2. `df_meta_samples`: filtered sample metadata
 3. `df_meta_features`: filtered feature metadata
-4. `plot_samples_outlier`: PCA/LOF outlier plot (when `outlier = TRUE`)
-5. `id_exclusions`: a list of excluded IDs:
+4. `plot_samples_outlier`: PCA + LOF pair plot (up to the first 10 PCs)
+   with outliers flagged by shape as triangles (when `outlier = TRUE`)
+5. `plot_samples_outlier_pc1_pc2`: standalone PC1 vs PC2 scatter plot
+   with outliers flagged as triangles and labelled by sample ID (when
+   `outlier = TRUE`)
+6. `id_exclusions`: a list of excluded IDs:
    - `id_features_exclude`: feature IDs excluded for extreme feature
      missingness
    - `id_samples_exclude`: sample IDs excluded for extreme sample
@@ -185,8 +189,19 @@ data_processed <- process_data(
 data_processed$id_exclusions$id_samples_outlier
 ```
 
-When `outlier = TRUE`, `process_data()` also returns a PCA pair plot
-coloured by each sample's Local Outlier Factor (LOF):
+When `outlier = TRUE`, `process_data()` returns two diagnostic plots
+coloured by each sample's Local Outlier Factor (LOF) with detected
+outliers flagged as triangles:
+
+- `data_processed$plot_samples_outlier`: a PCA pair plot (up to the first
+  10 PCs).
+- `data_processed$plot_samples_outlier_pc1_pc2`: a standalone PC1 vs PC2
+  scatter plot with percentage variance explained on the axes and
+  detected outlier sample IDs labelled directly on the plot.
+
+```{r outlier-plot-pc1-pc2, fig.width = 7, fig.height = 5.5, message = FALSE, warning = FALSE}
+data_processed$plot_samples_outlier_pc1_pc2
+```
 
 ```{r outlier-plot, fig.width = 9, fig.height = 8, message = FALSE, warning = FALSE}
 data_processed$plot_samples_outlier
@@ -293,7 +308,7 @@ Centering and scaling is performed for log-based transformations at the
 point of the transformation, regardless of whether `centre_scale = TRUE`.
 
 The processed data, the IDs for excluded samples and features, and the
-outlier plot can be saved to disk by setting `save = TRUE` and providing
+outlier plots can be saved to disk by setting `save = TRUE` and providing
 output directories via `path_out = "path/to/directory/"` and
 `path_outliers = "path/to/directory/exclusions/"`.
 
