@@ -2,21 +2,23 @@
 % Please edit documentation in R/process-data.R
 \name{exclude_features}
 \alias{exclude_features}
-\title{Exclude features with X misingness}
+\title{Exclude features with excessive missingness}
 \usage{
 exclude_features(df, missing_pct_feature = NULL)
 }
 \arguments{
-\item{df}{A data frame of feature data only}
+\item{df}{A data frame of feature data only (samples in rows, features in columns).}
 
-\item{missing_pct_feature}{Numeric, the threshold (between 0 and 1) for feature missing data exclusion (e.g., 0.2 for 20\%).}
+\item{missing_pct_feature}{Numeric threshold in \code{[0, 1]} for feature missingness exclusion (e.g., \code{0.2} for 20\%).}
 }
 \value{
 A list containing:
-\item{df}{The filtered data frame with excluded features removed.}
-\item{excluded_features}{A vector of the names of features that were excluded.}
+\describe{
+  \item{df}{The filtered data frame with excluded features removed.}
+  \item{id_features_exclude}{A character vector of the names of features that were excluded.}
+}
 }
 \description{
-This function excludes features from a dataset (\code{df}) based on a specified
-threshold of missing data percentage in a meta data file.
+Excludes features (columns) from a feature data frame (\code{df}) whose
+proportion of missing values exceeds \code{missing_pct_feature}.
 }
