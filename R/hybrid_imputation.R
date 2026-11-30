@@ -30,13 +30,13 @@
 #' @param method Imputation strategy to use (currently only \code{"RF-LCMD"} supported).
 #' @param oobe_threshold Numeric. Features with OOBE below this threshold will use RF, others will use LCMD.
 #' @param control_RF A named list of control arguments for \code{missForest::missForest()}. Also supports \code{n_cores} (internal).
-#' @param control_LCMD A named list of control arguments for \code{imputeLCMD::impute.MAR.MNAR()}, including \code{mode = "overall"} or \code{"column-wise"}.
+#' @param control_LCMD A named list of control arguments for \code{imputeLCMD::impute.MAR.MNAR()} (e.g., \code{method.MAR}, \code{method.MNAR}).
 #'
 #' @return A named list with the following components:
 #' \describe{
-#'   \item{hybrid_rf_lcmd}{The fully imputed data frame combining RF and LCMD decisions.}
-#'   \item{rf}{The RF-imputed data frame (non-QC rows only, in full column structure).}
-#'   \item{lcmd}{The LCMD-imputed data frame (non-QC rows only, in full column structure).}
+#'   \item{hybrid_rf_lcmd}{The fully imputed data frame combining RF and LCMD decisions (all rows retained; QC rows returned unchanged).}
+#'   \item{rf}{The RF-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
+#'   \item{lcmd}{The LCMD-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
 #'   \item{oob}{A named numeric vector of feature-level OOB errors from RF.}
 #' }
 #'
@@ -55,14 +55,13 @@ hybrid_imputation <- function(df,
     if (is.null(is_qc)) {
         is_qc <- rep(FALSE, nrow(df))
     }
-    if (length(is_qc) != nrow(df)) {
-        stop("`is_qc` must be a logical vector with the same length as nrow(df).")
+    if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
+        stop("`is_qc` must be a logical vector with length nrow(df) and no missing values.")
     }
 
     target_cols <- resolve_target_cols(df, target_cols)
 
     df_non_qc <- df[!is_qc, , drop = FALSE]
-    df_qc <- df[is_qc, , drop = FALSE]
 
 
 

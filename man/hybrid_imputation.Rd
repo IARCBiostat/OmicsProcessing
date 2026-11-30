@@ -32,14 +32,14 @@ resolved automatically using \code{resolve_target_cols()}.}
 
 \item{control_RF}{A named list of control arguments for \code{missForest::missForest()}. Also supports \code{n_cores} (internal).}
 
-\item{control_LCMD}{A named list of control arguments for \code{imputeLCMD::impute.MAR.MNAR()}, including \code{mode = "overall"} or \code{"column-wise"}.}
+\item{control_LCMD}{A named list of control arguments for \code{imputeLCMD::impute.MAR.MNAR()} (e.g., \code{method.MAR}, \code{method.MNAR}).}
 }
 \value{
 A named list with the following components:
 \describe{
-\item{hybrid_rf_lcmd}{The fully imputed data frame combining RF and LCMD decisions.}
-\item{rf}{The RF-imputed data frame (non-QC rows only, in full column structure).}
-\item{lcmd}{The LCMD-imputed data frame (non-QC rows only, in full column structure).}
+\item{hybrid_rf_lcmd}{The fully imputed data frame combining RF and LCMD decisions (all rows retained; QC rows returned unchanged).}
+\item{rf}{The RF-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
+\item{lcmd}{The LCMD-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
 \item{oob}{A named numeric vector of feature-level OOB errors from RF.}
 }
 }
