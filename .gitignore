@@ -31,7 +31,6 @@ doc/
 
 # Build files
 .DS_Store
-.Rbuildignore
 .Rcheck/
 *.tar.gz
 
@@ -67,4 +66,3 @@ Thumbs.db
 *.swp
 /doc/
 /Meta/
-docs
