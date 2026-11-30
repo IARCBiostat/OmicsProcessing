@@ -41,8 +41,9 @@ order):
    numeric feature values.
 2. **Feature metadata** (`data_meta_features`): contains a feature ID
    column matching the feature column names in `data`, plus feature-level
-   information (e.g., `%` missing, `LOD`). Required for `LOD` imputation
-   and plate correction.
+   information (e.g., `%` missing, `LOD`). Required for `LOD` imputation;
+   optional for plate correction (auto-built from the feature columns of
+   `data` when omitted).
 3. **Sample metadata** (`data_meta_samples`): contains the sample ID
    column matching `data`, plus sample-level covariates (e.g., `plate`,
    `batch`, `age`, `sex`, `center`, or case-control matching IDs).
@@ -261,6 +262,32 @@ data_processed <- process_data(
 ```{r plate-correction-summary}
 dim(data_processed$df_features)
 data_processed$id_exclusions
+```
+
+#### Plate correction without feature metadata
+
+When running plate correction without `"LOD"` imputation, supplying
+`data_meta_features` (and `col_features`) is optional — if omitted,
+`process_data()` automatically builds the feature list from the columns
+of `data` (provide `data_meta_features` and `col_features` only if you
+want to restrict which features are normalised or also run `"LOD"`
+imputation):
+
+```{r plate-correction-standalone, results = "hide", message = FALSE}
+plate_only <- process_data(
+  data = data_features,
+  data_meta_samples = data_meta_samples,
+  col_samples = "sample_id",
+  plate_correction = TRUE,
+  cols_listRandom = c("plate"),
+  cols_listFixedToKeep = c("age", "center"),
+  cols_listFixedToRemove = c("sex"),
+  col_HeteroSked = NULL
+)
+```
+
+```{r plate-correction-standalone-summary}
+dim(plate_only$df_features)
 ```
 
 ### Matched case-control handling
