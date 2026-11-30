@@ -10,12 +10,17 @@
 
 ## Citation
 
+Source:
+[`DESCRIPTION`](https://github.com/IARCBiostat/OmicsProcessing/blob/main/DESCRIPTION)
+
 Viallon V, Matthew L, Farnudi A (2026). *OmicsProcessing:
-OmicsProcessing*. R package version 1.2.3.
+OmicsProcessing*. R package version 1.2.3,
+<https://iarcbiostat.github.io/OmicsProcessing>.
 
     @Manual{,
       title = {OmicsProcessing: OmicsProcessing},
       author = {Vivian Viallon and Lee Matthew and Ali Farnudi},
       year = {2026},
       note = {R package version 1.2.3},
+      url = {https://iarcbiostat.github.io/OmicsProcessing},
     }

@@ -28,26 +28,29 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/process_data.html">Pipeline</a></li>
 <li class="active nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="../articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="../articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="../articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="../articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules">
+<li><a class="dropdown-item" href="../articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="../articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="../articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -64,30 +67,85 @@
       <h1>Log transformation with log1p()</h1>
             
       
-
+      <small class="dont-index">Source: <a href="https://github.com/IARCBiostat/OmicsProcessing/blob/main/vignettes/log-transformation.Rmd" class="external-link"><code>vignettes/log-transformation.Rmd</code></a></small>
       <div class="d-none name"><code>log-transformation.Rmd</code></div>
     </div>
 
     
     
 <div class="section level2">
-<h2 id="step-3-log-transformation">Step 3: Log transformation<a class="anchor" aria-label="anchor" href="#step-3-log-transformation"></a>
+<h2 id="preparing-the-example-data">Preparing the example data<a class="anchor" aria-label="anchor" href="#preparing-the-example-data"></a>
 </h2>
+<p>Raw untargeted LC-MS peak intensities are positive and typically
+strongly right-skewed, so a log transformation is applied after
+missingness filtering and outlier removal before imputation and
+normalisation. Here we prepare <code>clean_df</code> from
+<code>example_metabolomics</code>:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">feature_cols</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/resolve_target_cols.html">resolve_target_cols</a></span><span class="op">(</span><span class="va">clean_df</span>, <span class="st">"@"</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://iarcbiostat.github.io/OmicsProcessing">OmicsProcessing</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"example_metabolomics"</span><span class="op">)</span></span>
+<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="va">example_metabolomics</span></span>
+<span></span>
+<span><span class="va">filtered_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_by_missingness.html">filter_by_missingness</a></span><span class="op">(</span></span>
+<span>  <span class="va">df</span>,</span>
+<span>  row_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  col_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  filter_order <span class="op">=</span> <span class="st">"iterative"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<span>  <span class="va">filtered_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"pca-lof-overall"</span>,</span>
+<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
+<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span><span class="op">$</span><span class="va">df_filtered</span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="log-transformation">Log transformation<a class="anchor" aria-label="anchor" href="#log-transformation"></a>
+</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">feature_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/resolve_target_cols.html">resolve_target_cols</a></span><span class="op">(</span><span class="va">clean_df</span>, <span class="st">"@"</span><span class="op">)</span></span>
+<span></span>
 <span><span class="va">log_transformed_df</span> <span class="op">&lt;-</span> <span class="va">clean_df</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span></span>
 <span>    .cols <span class="op">=</span> <span class="fu">tidyselect</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/all_of.html" class="external-link">all_of</a></span><span class="op">(</span><span class="va">feature_cols</span><span class="op">)</span>,</span>
 <span>    .fns <span class="op">=</span> <span class="op">~</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p</a></span><span class="op">(</span><span class="va">.x</span><span class="op">)</span>,</span>
 <span>    .names <span class="op">=</span> <span class="st">"{.col}"</span></span>
-<span>  <span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Apply a natural log transform with a +1 offset across all feature
-columns. <code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code> lets you declare the feature
-set via names, tidyselect helpers, or regex (e.g., <code>"^met_"</code>,
-<code>"feature[0-9]+"</code>, or <code>"@"</code> to use all feature
-columns). The resulting log1p scaling often reduces skewness, stabilizes
-variance, and moderates the influence of extreme values without
-discarding zeros.</p>
+<span>  <span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Compare intensity ranges before and after log1p() for the first 3 features</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">clean_df</span><span class="op">[</span>, <span class="va">feature_cols</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   145.061@1.20       146.064@1.22      167.043@1.24     </span></span>
+<span><span class="co">#&gt;  Min.   :   23.88   Min.   :  606.5   Min.   :   16.94  </span></span>
+<span><span class="co">#&gt;  1st Qu.:  930.46   1st Qu.: 2133.4   1st Qu.:  773.82  </span></span>
+<span><span class="co">#&gt;  Median : 1885.31   Median : 4539.7   Median : 1597.92  </span></span>
+<span><span class="co">#&gt;  Mean   : 2368.15   Mean   : 5741.8   Mean   : 1946.91  </span></span>
+<span><span class="co">#&gt;  3rd Qu.: 3099.45   3rd Qu.: 7532.9   3rd Qu.: 2431.23  </span></span>
+<span><span class="co">#&gt;  Max.   :13406.41   Max.   :29702.4   Max.   :11756.53  </span></span>
+<span><span class="co">#&gt;  NAs    :5          NAs    :6         NAs    :6</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">log_transformed_df</span><span class="op">[</span>, <span class="va">feature_cols</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">]</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="co">#&gt;   145.061@1.20    146.064@1.22     167.043@1.24  </span></span>
+<span><span class="co">#&gt;  Min.   :3.214   Min.   : 6.409   Min.   :2.887  </span></span>
+<span><span class="co">#&gt;  1st Qu.:6.837   1st Qu.: 7.666   1st Qu.:6.653  </span></span>
+<span><span class="co">#&gt;  Median :7.542   Median : 8.421   Median :7.377  </span></span>
+<span><span class="co">#&gt;  Mean   :7.442   Mean   : 8.344   Mean   :7.266  </span></span>
+<span><span class="co">#&gt;  3rd Qu.:8.039   3rd Qu.: 8.927   3rd Qu.:7.797  </span></span>
+<span><span class="co">#&gt;  Max.   :9.504   Max.   :10.299   Max.   :9.372  </span></span>
+<span><span class="co">#&gt;  NAs    :5       NAs    :6        NAs    :6</span></span></code></pre></div>
+<p>Apply a natural log transform with a <code>+ 1</code> offset across
+all feature columns. <code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code> resolves feature
+columns from explicit names or a regular expression (for example,
+<code>"^met_"</code>, <code>"feature[0-9]+"</code>, or <code>"@"</code>
+to match all <code>"mass@rt"</code> feature columns). The resulting
+<code>log1p</code> scaling reduces skewness, stabilises variance, and
+moderates the influence of extreme values without discarding zeros.</p>
 <div class="section level3">
 <h3 id="why-use-log1p">Why use <code>log1p</code>?<a class="anchor" aria-label="anchor" href="#why-use-log1p"></a>
 </h3>
@@ -95,22 +153,23 @@ discarding zeros.</p>
 <li>Handles zeros gracefully (no need to add a pseudo-count
 manually).</li>
 <li>Produces smoother distributions that are friendlier for downstream
-modeling and distance-based methods.</li>
+modelling and distance-based methods.</li>
 <li>Keeps column naming intact via <code>.names = "{.col}"</code>, so
-you can swap the transformed data back into your pipeline without
-additional renaming.</li>
+you can pass the transformed data directly into subsequent pipeline
+steps without renaming.</li>
 </ul>
 </div>
 <div class="section level3">
 <h3 id="tips-for-choosing-feature-columns">Tips for choosing feature columns<a class="anchor" aria-label="anchor" href="#tips-for-choosing-feature-columns"></a>
 </h3>
 <ul>
-<li>Prefer explicit targets for clarity: e.g.,
-<code>resolve_target_cols(clean_df, c("met_a", "met_b"))</code>.</li>
-<li>Regex or tidyselect helpers are useful for wide matrices:
-<code>resolve_target_cols(clean_df, tidyselect::starts_with("met_"))</code>.</li>
-<li>Ensure feature columns are numeric; convert factors/characters
-before transformation to avoid unintended <code>NA</code>s.</li>
+<li>Prefer explicit targets when working with a known subset:
+<code>resolve_target_cols(clean_df, c("145.061@1.20", "146.064@1.22"))</code>.</li>
+<li>Use a regular expression for wide matrices:
+<code>resolve_target_cols(clean_df, "@")</code> or
+<code>resolve_target_cols(clean_df, "^145|203")</code>.</li>
+<li>Ensure feature columns are numeric and non-negative before applying
+<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p()</a></code> to avoid unintended <code>NaN</code>s.</li>
 </ul>
 </div>
 </div>

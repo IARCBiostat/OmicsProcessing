@@ -28,26 +28,29 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/process_data.html">Pipeline</a></li>
 <li class="active nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="../articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="../articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="../articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="../articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules">
+<li><a class="dropdown-item" href="../articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="../articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="../articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -64,17 +67,43 @@
       <h1>Outlier removal with remove_outliers()</h1>
             
       
-
+      <small class="dont-index">Source: <a href="https://github.com/IARCBiostat/OmicsProcessing/blob/main/vignettes/outlier-removal.Rmd" class="external-link"><code>vignettes/outlier-removal.Rmd</code></a></small>
       <div class="d-none name"><code>outlier-removal.Rmd</code></div>
     </div>
 
     
     
 <div class="section level2">
+<h2 id="preparing-the-example-data">Preparing the example data<a class="anchor" aria-label="anchor" href="#preparing-the-example-data"></a>
+</h2>
+<p>The modular workflow operates directly on the flat untargeted LC-MS
+metabolomics dataset (<code>example_metabolomics</code>). Before
+detecting sample outliers, we first run
+<code><a href="../reference/filter_by_missingness.html">filter_by_missingness()</a></code> to remove features and non-QC
+samples with &gt;50% missingness:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://iarcbiostat.github.io/OmicsProcessing">OmicsProcessing</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"example_metabolomics"</span><span class="op">)</span></span>
+<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="va">example_metabolomics</span></span>
+<span></span>
+<span><span class="va">filtered_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_by_missingness.html">filter_by_missingness</a></span><span class="op">(</span></span>
+<span>  <span class="va">df</span>,</span>
+<span>  row_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  col_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  filter_order <span class="op">=</span> <span class="st">"iterative"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">filtered_df</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 211  37</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="outlier-removal-using-pca-lof">Outlier removal using PCA + LOF<a class="anchor" aria-label="anchor" href="#outlier-removal-using-pca-lof"></a>
 </h2>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">outlier_results</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">outlier_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
 <span>  <span class="va">filtered_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
@@ -83,21 +112,33 @@
 <span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  return_ggplots <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="va">outlier_results</span><span class="op">$</span><span class="va">df_filtered</span></span></code></pre></div>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
+<span></span>
+<span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="va">outlier_results</span><span class="op">$</span><span class="va">df_filtered</span></span>
+<span><span class="va">outlier_results</span><span class="op">$</span><span class="va">excluded_ids</span></span>
+<span><span class="co">#&gt; [1] "26"  "102"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">clean_df</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 209  37</span></span></code></pre></div>
 <p>This function detects and removes outliers from the dataset using a
 PCA + Local Outlier Factor (LOF) workflow. Outliers are identified only
 among non-QC samples. Missing values can be imputed temporarily for
-detection, and original <code>NA</code>s can be restored afterward. If
-<code>return_ggplots = TRUE</code>, PCA plots are returned (see notes
-below). See <a href="../reference/remove_outliers.html"><code>remove_outliers()</code></a>.</p>
+detection, and original <code>NA</code>s can be restored afterward. When
+<code>return_ggplots = TRUE</code>,
+<code>outlier_results$plot_samples_outlier</code> contains a named list
+of PCA pair plots (with entry <code>".all"</code> when no stratification
+is used). See <a href="../reference/remove_outliers.html"><code>remove_outliers()</code></a>.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">outlier_results</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">[[</span><span class="st">".all"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
+<p><img src="outlier-removal_files/figure-html/outlier-overall-plot-1.png" class="r-plt" alt="" width="864"></p>
 <div class="section level3">
 <h3 id="optional-stratified-outlier-detection-strata">Optional: stratified outlier detection (<code>strata</code>)<a class="anchor" aria-label="anchor" href="#optional-stratified-outlier-detection-strata"></a>
 </h3>
 <p>By default, <strong>no stratification</strong> is used (all non-QC
-samples are assessed together). You can optionally provide a
-<strong>stratification variable</strong> so that outlier detection runs
-<strong>independently within each stratum</strong>, and results are then
-merged:</p>
+samples are assessed together). When strong batch shifts are present
+before normalisation, running detection globally can mask within-batch
+outliers. You can optionally provide a <strong>stratification
+variable</strong> so that outlier detection runs <strong>independently
+within each stratum</strong>, and results are then merged:</p>
 <ul>
 <li>
 <p>Supply <code>strata</code> as either:</p>
@@ -122,37 +163,64 @@ outliers.</li>
 <li><p>The function returns the union of outlier sample IDs across
 strata and removes only those from the non-QC portion before recombining
 with QC rows.</p></li>
-<li><p>When <code>return_ggplots = TRUE</code>, you’ll get a
+<li><p>When <code>return_ggplots = TRUE</code>, you receive a
 <strong>named list of per-stratum plots</strong> in
-<code>outlier_results$plot_samples_outlier</code>.</p></li>
+<code>plot_samples_outlier</code>.</p></li>
 </ul>
-<p><strong>Examples</strong></p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co">## 1) No stratification (default)</span></span>
-<span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
-<span>  <span class="va">df</span>, </span>
-<span>  target_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"f1"</span>,<span class="st">"f2"</span>,<span class="st">"f3"</span><span class="op">)</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span> <span class="op">==</span> <span class="st">"sQC"</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co">## 2) Stratify by a column (e.g., batch)</span></span>
-<span><span class="va">res_batch</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
-<span>  <span class="va">df</span>, </span>
-<span>  target_cols <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"f1"</span>,<span class="st">"f2"</span>,<span class="st">"f3"</span><span class="op">)</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span> <span class="op">==</span> <span class="st">"sQC"</span>,</span>
+<div class="section level4">
+<h4 id="stratify-by-a-column-batch">1. Stratify by a column (<code>batch</code>)<a class="anchor" aria-label="anchor" href="#stratify-by-a-column-batch"></a>
+</h4>
+<p>Notice how stratifying by <code>"batch"</code> also detects the Batch
+3 outlier (row <code>177</code>) that was masked by batch offsets in the
+unstratified run:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res_batch</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<span>  <span class="va">filtered_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  strata <span class="op">=</span> <span class="st">"batch"</span>,</span>
+<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
+<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  return_ggplots <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
 <span></span>
-<span><span class="co">## 3) Stratify by an external vector</span></span>
-<span><span class="va">grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">df</span><span class="op">$</span><span class="va">center</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C1"</span>,<span class="st">"C2"</span><span class="op">)</span>, <span class="st">"C12"</span>, <span class="st">"C3"</span><span class="op">)</span></span>
-<span><span class="va">res_grp</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
-<span>  <span class="va">df</span>, </span>
-<span>  target_cols <span class="op">=</span> <span class="fu">tidyselect</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">starts_with</a></span><span class="op">(</span><span class="st">"feat_"</span><span class="op">)</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span> <span class="op">==</span> <span class="st">"sQC"</span>,</span>
+<span><span class="va">res_batch</span><span class="op">$</span><span class="va">excluded_ids</span></span>
+<span><span class="co">#&gt; [1] "26"  "89"  "102" "177"</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">res_batch</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] "Batch1" "Batch2" "Batch3"</span></span></code></pre></div>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res_batch</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">[[</span><span class="st">"Batch1"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
+<p><img src="outlier-removal_files/figure-html/outlier-batch-plot-1.png" class="r-plt" alt="" width="864"></p>
+</div>
+<div class="section level4">
+<h4 id="stratify-by-an-external-vector">2. Stratify by an external vector<a class="anchor" aria-label="anchor" href="#stratify-by-an-external-vector"></a>
+</h4>
+<p>You can also pass any external grouping vector of length
+<code>nrow(df)</code>. Note that <code>target_cols</code> accepts
+<code>NULL</code>, a character vector of column names, or a single
+regular expression string (resolved via
+<code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code>):</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">filtered_df</span><span class="op">$</span><span class="va">center</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C1"</span>, <span class="st">"C2"</span><span class="op">)</span>, <span class="st">"C12"</span>, <span class="st">"C3"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">res_grp</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<span>  <span class="va">filtered_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  strata <span class="op">=</span> <span class="va">grp</span>,</span>
-<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
+<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
+<span></span>
+<span><span class="va">res_grp</span><span class="op">$</span><span class="va">excluded_ids</span></span>
+<span><span class="co">#&gt; [1] "102" "177"</span></span></code></pre></div>
+</div>
 </div>
 <div class="section level3">
 <h3 id="implementation-notes-requirements">Implementation notes &amp; requirements<a class="anchor" aria-label="anchor" href="#implementation-notes-requirements"></a>
@@ -171,16 +239,14 @@ with QC rows.</p></li>
 <p>Practical constraints:</p>
 <ul>
 <li>You must have <strong>enough non-QC samples per stratum</strong> for
-PCA and LOF to be meaningful. Very small strata (e.g., &lt; ~8–10
-samples) may yield unstable or invalid LOF results.</li>
+PCA and LOF to be meaningful. <code><a href="https://rdrr.io/pkg/bigutilsr/man/LOF.html" class="external-link">bigutilsr::LOF()</a></code> uses
+neighbour sizes up to <code>K = 30</code> by default, so ensure
+<strong><code>n_samples_stratum &gt; 30</code></strong> for stable
+results.</li>
 <li>Features in <code>target_cols</code> should be
 <strong>numeric</strong>, with <strong>no infinite values</strong>;
 missing values are handled by the optional imputation step but
 <strong>constant/zero-variance features</strong> can break PCA.</li>
-<li>LOF requires a number of neighbors (<code>K</code>); if a stratum
-has too few samples relative to <code>K</code>, <code>LOF()</code> may
-error or degenerate. As a rule of thumb, ensure
-<strong><code>n_samples_stratum &gt;&gt; K</code></strong>.</li>
 <li>Very high <strong>p/n ratios</strong> (many more features than
 samples) can make PCA and LOF unstable. Consider filtering features
 before running this step.</li>

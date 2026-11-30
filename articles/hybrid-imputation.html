@@ -28,26 +28,29 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/process_data.html">Pipeline</a></li>
 <li class="active nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="../articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="../articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="../articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="../articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules">
+<li><a class="dropdown-item" href="../articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="../articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="../articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -64,23 +67,90 @@
       <h1>Hybrid imputation with RF + LCMD</h1>
             
       
-
+      <small class="dont-index">Source: <a href="https://github.com/IARCBiostat/OmicsProcessing/blob/main/vignettes/hybrid-imputation.Rmd" class="external-link"><code>vignettes/hybrid-imputation.Rmd</code></a></small>
       <div class="d-none name"><code>hybrid-imputation.Rmd</code></div>
     </div>
 
     
     
 <div class="section level2">
-<h2 id="step-4-hybrid-imputation-random-forest-lcmd">Step 4: Hybrid Imputation (Random Forest + LCMD)<a class="anchor" aria-label="anchor" href="#step-4-hybrid-imputation-random-forest-lcmd"></a>
+<h2 id="preparing-the-example-data">Preparing the example data<a class="anchor" aria-label="anchor" href="#preparing-the-example-data"></a>
 </h2>
+<p>Hybrid imputation runs on log-transformed data after missingness
+filtering, outlier removal, and <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p()</a></code> transformation.
+Here we prepare <code>log_transformed_df</code> from
+<code>example_metabolomics</code>:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">imputed_results</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://iarcbiostat.github.io/OmicsProcessing">OmicsProcessing</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"example_metabolomics"</span><span class="op">)</span></span>
+<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="va">example_metabolomics</span></span>
+<span></span>
+<span><span class="va">filtered_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_by_missingness.html">filter_by_missingness</a></span><span class="op">(</span></span>
+<span>  <span class="va">df</span>,</span>
+<span>  row_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  col_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  filter_order <span class="op">=</span> <span class="st">"iterative"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<span>  <span class="va">filtered_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"pca-lof-overall"</span>,</span>
+<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
+<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span><span class="op">$</span><span class="va">df_filtered</span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
+<span></span>
+<span><span class="va">log_transformed_df</span> <span class="op">&lt;-</span> <span class="va">clean_df</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu">tidyselect</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">contains</a></span><span class="op">(</span><span class="st">"@"</span><span class="op">)</span>, <span class="va">log1p</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">target_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/resolve_target_cols.html">resolve_target_cols</a></span><span class="op">(</span><span class="va">log_transformed_df</span>, <span class="st">"@"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">log_transformed_df</span><span class="op">[</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 354</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="hybrid-imputation-random-forest-lcmd">Hybrid Imputation (Random Forest + LCMD)<a class="anchor" aria-label="anchor" href="#hybrid-imputation-random-forest-lcmd"></a>
+</h2>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">imputed_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
 <span>  <span class="va">log_transformed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RF-LCMD"</span><span class="op">)</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span></span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
-<span><span class="va">imputed_df</span> <span class="op">&lt;-</span> <span class="va">imputed_results</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span></code></pre></div>
+<span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
+<span></span>
+<span><span class="va">imputed_df</span> <span class="op">&lt;-</span> <span class="va">imputed_results</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
+<span></span>
+<span><span class="co"># Inspect feature-level OOB errors and RF vs LCMD split</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">imputed_results</span><span class="op">$</span><span class="va">oob</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="co">#&gt;  145.061@1.20  146.064@1.22  167.043@1.24  203.053@2.50  204.056@2.52 </span></span>
+<span><span class="co">#&gt;         0.159         0.107         0.175         0.138         0.215 </span></span>
+<span><span class="co">#&gt;  225.035@2.53  312.118@2.55  181.071@3.80  203.054@3.83  265.112@5.10 </span></span>
+<span><span class="co">#&gt;         0.130         0.294         0.223         0.298         0.243 </span></span>
+<span><span class="co">#&gt;  287.094@5.13  194.080@6.40  242.139@6.43  329.152@7.70  330.155@7.72 </span></span>
+<span><span class="co">#&gt;         0.289         0.317         0.390         0.097         0.250 </span></span>
+<span><span class="co">#&gt;  351.134@7.74  118.086@0.85  132.102@1.95  156.077@3.15  175.119@4.45 </span></span>
+<span><span class="co">#&gt;         0.101         0.214         0.077         0.217         0.082 </span></span>
+<span><span class="co">#&gt;  219.104@5.75  256.170@7.05  284.201@8.35  305.162@9.10  341.108@9.85 </span></span>
+<span><span class="co">#&gt;         0.420         0.299         0.384         0.314         0.320 </span></span>
+<span><span class="co">#&gt; 388.245@10.60 </span></span>
+<span><span class="co">#&gt;         0.277</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>method_used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">imputed_results</span><span class="op">$</span><span class="va">oob</span> <span class="op">&lt;</span> <span class="fl">0.1</span>, <span class="st">"RF"</span>, <span class="st">"LCMD"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; method_used</span></span>
+<span><span class="co">#&gt; LCMD   RF </span></span>
+<span><span class="co">#&gt;   23    3</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">imputed_df</span><span class="op">[</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <p><code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> combines two complementary
 strategies:</p>
 <ul>
@@ -120,62 +190,72 @@ there are two main options.</p>
 <h4 id="a--impute-qc-samples-together-with-the-rest-of-the-data">A. Impute QC samples together with the rest of the data<a class="anchor" aria-label="anchor" href="#a--impute-qc-samples-together-with-the-rest-of-the-data"></a>
 </h4>
 <p>To include all rows in the hybrid imputation process, leave
-<code>is_qc</code> as <code>NULL</code>, or provide a logical vector of
-the same length as the number of rows in the data, with all values set
-to <code>FALSE</code>.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">imputed_results</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<code>is_qc</code> as <code>NULL</code> (or pass
+<code>rep(FALSE, nrow(log_transformed_df))</code>):</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">imputed_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
 <span>  <span class="va">log_transformed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
 <span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  is_qc <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
 <span></span>
-<span><span class="va">is_qc_all_false</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">log_transformed_df</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">imputed_results</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
-<span>  <span class="va">log_transformed_df</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="va">is_qc_all_false</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">imputed_all</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span><span class="op">[</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 </div>
 <div class="section level4">
 <h4 id="b--impute-qc-samples-using-only-qc-sample-values">B. Impute QC samples using only QC sample values<a class="anchor" aria-label="anchor" href="#b--impute-qc-samples-using-only-qc-sample-values"></a>
 </h4>
-<p>If you want to impute QC samples separately, using only information
-from other QC samples, you can invert the <code>is_qc</code> vector.
-This excludes all non-QC rows from the imputation calculations and
-applies the pipeline only to the QC samples.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">is_qc</span> <span class="op">&lt;-</span> <span class="va">sample_metadata</span><span class="op">$</span><span class="va">is_qc</span></span>
+<p>If you want to impute missing values in QC samples separately, using
+only information from other QC samples, you can invert the
+<code>is_qc</code> vector. This excludes all non-QC rows from the
+imputation calculations and applies the pipeline only to the QC
+samples.</p>
+<p>Since QC rows in <code>example_metabolomics</code> are complete, we
+introduce a few missing values into QC rows below to demonstrate QC-only
+imputation:</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">df_qc_missing</span> <span class="op">&lt;-</span> <span class="va">log_transformed_df</span></span>
+<span><span class="va">qc_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">df_qc_missing</span><span class="op">$</span><span class="va">is_qc</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">col</span> <span class="kw">in</span> <span class="va">target_cols</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">]</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">df_qc_missing</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">qc_idx</span>, <span class="fl">3</span><span class="op">)</span>, <span class="va">col</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA_real_</span></span>
+<span><span class="op">}</span></span>
 <span></span>
-<span><span class="va">imputed_qc_results</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
-<span>  <span class="va">log_transformed_df</span>,</span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">df_qc_missing</span><span class="op">[</span><span class="va">qc_idx</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 15</span></span>
+<span></span>
+<span><span class="va">imputed_qc_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span>  <span class="va">df_qc_missing</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
 <span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="op">!</span><span class="va">is_qc</span></span>
+<span>  is_qc <span class="op">=</span> <span class="op">!</span><span class="va">df_qc_missing</span><span class="op">$</span><span class="va">is_qc</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
 <span></span>
-<span><span class="va">imputed_qc_df</span> <span class="op">&lt;-</span> <span class="va">imputed_qc_results</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span></code></pre></div>
+<span><span class="va">imputed_qc_df</span> <span class="op">&lt;-</span> <span class="va">imputed_qc_results</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">imputed_qc_df</span><span class="op">[</span><span class="va">qc_idx</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level3">
 <h3 id="customising-the-rf-and-lcmd-controls">Customising the RF and LCMD controls<a class="anchor" aria-label="anchor" href="#customising-the-rf-and-lcmd-controls"></a>
 </h3>
-<p>You can tweak both engines via control lists:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<p>You can tweak both engines via <code>control_RF</code> and
+<code>control_LCMD</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">my_control_RF</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  parallelize <span class="op">=</span> <span class="st">"no"</span>,</span>
 <span>  mtry <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">target_cols</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  ntree <span class="op">=</span> <span class="fl">100</span>,</span>
 <span>  maxiter <span class="op">=</span> <span class="fl">10</span>,</span>
 <span>  variablewise <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  verbose <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  n_cores <span class="op">=</span> <span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/detectCores.html" class="external-link">detectCores</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  verbose <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">my_control_LCMD</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -183,29 +263,31 @@ applies the pipeline only to the QC samples.</p>
 <span>  method.MNAR <span class="op">=</span> <span class="st">"QRILC"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">df_rf_lcmd_hybrid</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span><span class="va">df_rf_lcmd_hybrid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
 <span>  <span class="va">log_transformed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"RF-LCMD"</span><span class="op">)</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
 <span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  control_LCMD <span class="op">=</span> <span class="va">my_control_LCMD</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="va">my_control_RF</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">df_rf_lcmd_hybrid</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span><span class="op">[</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="parallelising-the-rf-step-missforest">Parallelising the RF step (<code>missForest</code>)<a class="anchor" aria-label="anchor" href="#parallelising-the-rf-step-missforest"></a>
 </h3>
-<p><code>missForest</code> can run in parallel when you register a
-<strong>foreach</strong> backend and set <code>parallelize</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/RevolutionAnalytics/doparallel" class="external-link">doParallel</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">n_cores</span> <span class="op">&lt;-</span> <span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/detectCores.html" class="external-link">detectCores</a></span><span class="op">(</span>logical <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
-<span><span class="va">cl</span> <span class="op">&lt;-</span> <span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/makeCluster.html" class="external-link">makeCluster</a></span><span class="op">(</span><span class="va">n_cores</span><span class="op">)</span></span>
-<span><span class="fu">doParallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/doParallel/man/registerDoParallel.html" class="external-link">registerDoParallel</a></span><span class="op">(</span><span class="va">cl</span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">ctrl_parallel_RF</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<p><code><a href="../reference/run_rf_imputation.html">run_rf_imputation()</a></code> manages cluster registration
+automatically when you set <code>parallelize = "variables"</code> (or
+<code>"forests"</code>) and <code>n_cores</code> inside
+<code>control_RF</code>:</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">ctrl_parallel_RF</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  parallelize <span class="op">=</span> <span class="st">"variables"</span>, <span class="co"># or "forests"</span></span>
+<span>  n_cores <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>  mtry <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">target_cols</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>  ntree <span class="op">=</span> <span class="fl">200</span>,</span>
 <span>  maxiter <span class="op">=</span> <span class="fl">10</span>,</span>
@@ -213,16 +295,14 @@ applies the pipeline only to the QC samples.</p>
 <span>  verbose <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">imputed_parallel</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span><span class="va">imputed_parallel</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
 <span>  <span class="va">log_transformed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
 <span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="va">ctrl_parallel_RF</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu">parallel</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/parallel/makeCluster.html" class="external-link">stopCluster</a></span><span class="op">(</span><span class="va">cl</span><span class="op">)</span></span>
-<span><span class="fu">doParallel</span><span class="fu">::</span><span class="fu">registerDoSEQ</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
+<span><span class="op">)</span></span></code></pre></div>
 <p>Guidance:</p>
 <ul>
 <li>Use <code>parallelize = "variables"</code> for many features;
@@ -233,12 +313,12 @@ memory pressure.</li>
 <p>Tips:</p>
 <ul>
 <li>Keep <code>target_cols</code> explicit when possible for clarity;
-<code>"@"</code> will use all feature columns resolved via
+<code>"@"</code> matches all <code>"mass@rt"</code> feature columns via
 <code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code>.</li>
 <li>Inspect <code>imputed_results$oob</code> to confirm the RF ↔︎ LCMD
 split aligns with your expectations.</li>
 <li>For very wide matrices, tune <code>ntree</code>, <code>mtry</code>,
-or the number of worker cores to balance runtime and stability.</li>
+or <code>n_cores</code> to balance runtime and stability.</li>
 </ul>
 </div>
 </div>

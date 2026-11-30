@@ -28,26 +28,29 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/process_data.html">Pipeline</a></li>
 <li class="active nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="../articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="../articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="../articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="../articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules">
+<li><a class="dropdown-item" href="../articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="../articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="../articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -64,36 +67,115 @@
       <h1>Batch correction using SERRF</h1>
             
       
-
+      <small class="dont-index">Source: <a href="https://github.com/IARCBiostat/OmicsProcessing/blob/main/vignettes/serrf-normalisation.Rmd" class="external-link"><code>vignettes/serrf-normalisation.Rmd</code></a></small>
       <div class="d-none name"><code>serrf-normalisation.Rmd</code></div>
     </div>
 
     
     
 <div class="section level2">
+<h2 id="preparing-the-example-data">Preparing the example data<a class="anchor" aria-label="anchor" href="#preparing-the-example-data"></a>
+</h2>
+<p>SERRF normalisation requires complete (imputed), numeric feature data
+with interspersed QC samples. Here we prepare <code>imputed_df</code>
+from <code>example_metabolomics</code> by applying
+<code><a href="../reference/filter_by_missingness.html">filter_by_missingness()</a></code>, <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code>,
+<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p()</a></code>, and <code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code>:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://iarcbiostat.github.io/OmicsProcessing">OmicsProcessing</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"example_metabolomics"</span><span class="op">)</span></span>
+<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="va">example_metabolomics</span></span>
+<span></span>
+<span><span class="va">filtered_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_by_missingness.html">filter_by_missingness</a></span><span class="op">(</span></span>
+<span>  <span class="va">df</span>,</span>
+<span>  row_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  col_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  filter_order <span class="op">=</span> <span class="st">"iterative"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<span>  <span class="va">filtered_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"pca-lof-overall"</span>,</span>
+<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
+<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span><span class="op">$</span><span class="va">df_filtered</span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
+<span></span>
+<span><span class="va">log_df</span> <span class="op">&lt;-</span> <span class="va">clean_df</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu">tidyselect</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">contains</a></span><span class="op">(</span><span class="st">"@"</span><span class="op">)</span>, <span class="va">log1p</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">imputed_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span>  <span class="va">log_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="op">)</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
+<span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span></code></pre></div>
+</div>
+<div class="section level2">
 <h2 id="batch-correction-using-systematical-error-removal-using-random-forest-serrf">Batch correction using Systematical Error Removal using Random
 Forest (SERRF)<a class="anchor" aria-label="anchor" href="#batch-correction-using-systematical-error-removal-using-random-forest-serrf"></a>
 </h2>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">out_serrf</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">out_serrf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
 <span>  <span class="va">imputed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">imputed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
-<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>  <span class="co"># omit to treat all samples as one strata</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>  <span class="co"># omit to treat all samples as one stratum</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; 1 out of 26 features normalised ( 4 %)</span></span>
+<span><span class="co">#&gt; 3 out of 26 features normalised ( 12 %)</span></span>
+<span><span class="co">#&gt; 5 out of 26 features normalised ( 19 %)</span></span>
+<span><span class="co">#&gt; 7 out of 26 features normalised ( 27 %)</span></span>
+<span><span class="co">#&gt; 9 out of 26 features normalised ( 35 %)</span></span>
+<span><span class="co">#&gt; 11 out of 26 features normalised ( 42 %)</span></span>
+<span><span class="co">#&gt; 13 out of 26 features normalised ( 50 %)</span></span>
+<span><span class="co">#&gt; 15 out of 26 features normalised ( 58 %)</span></span>
+<span><span class="co">#&gt; 17 out of 26 features normalised ( 65 %)</span></span>
+<span><span class="co">#&gt; 19 out of 26 features normalised ( 73 %)</span></span>
+<span><span class="co">#&gt; 21 out of 26 features normalised ( 81 %)</span></span>
+<span><span class="co">#&gt; 23 out of 26 features normalised ( 88 %)</span></span>
+<span><span class="co">#&gt; 25 out of 26 features normalised ( 96 %)</span></span>
+<span><span class="co">#&gt; 26 out of 26 features normalised ( 100 %)</span></span></code></pre></div>
+<p>We can verify the reduction in technical variability by comparing the
+standard deviation across pooled QC samples before and after SERRF
+normalisation:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">feature_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/resolve_target_cols.html">resolve_target_cols</a></span><span class="op">(</span><span class="va">out_serrf</span>, <span class="st">"@"</span><span class="op">)</span></span>
+<span><span class="va">qc_rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">out_serrf</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">qc_sd_before</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">imputed_df</span><span class="op">[</span><span class="va">qc_rows</span>, <span class="va">feature_cols</span><span class="op">]</span>, <span class="fl">2</span>, <span class="va">sd</span><span class="op">)</span></span>
+<span><span class="va">qc_sd_after</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">out_serrf</span><span class="op">[</span><span class="va">qc_rows</span>, <span class="va">feature_cols</span><span class="op">]</span>, <span class="fl">2</span>, <span class="va">sd</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">summary_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  median_qc_sd_before <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">qc_sd_before</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  median_qc_sd_after <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">qc_sd_after</span><span class="op">)</span>, <span class="fl">4</span><span class="op">)</span>,</span>
+<span>  pct_reduction <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">qc_sd_after</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/stats/median.html" class="external-link">median</a></span><span class="op">(</span><span class="va">qc_sd_before</span><span class="op">)</span><span class="op">)</span>, <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">summary_df</span></span>
+<span><span class="co">#&gt;   median_qc_sd_before median_qc_sd_after pct_reduction</span></span>
+<span><span class="co">#&gt; 1              0.5892             0.0955          83.8</span></span></code></pre></div>
 <p><code><a href="../reference/normalise_SERRF.html">normalise_SERRF()</a></code> models unwanted technical variation
 using QC samples within each batch/stratum and applies SERRF
-normalization to the specified feature columns. Use
-<code>target_cols</code> to select features by name, tidyselect helper,
-or regex (resolved via <code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code>), and supply a
-logical <code>is_qc</code> flag for each row. See the reference: <a href="../reference/normalise_SERRF.html"><code>normalise_SERRF()</code></a>.</p>
+normalisation to the specified feature columns. Use
+<code>target_cols</code> to select features by name or regular
+expression (resolved via <code><a href="../reference/resolve_target_cols.html">resolve_target_cols()</a></code>), and supply
+a logical <code>is_qc</code> flag for each row. See the reference: <a href="../reference/normalise_SERRF.html"><code>normalise_SERRF()</code></a>.</p>
 <div class="section level3">
 <h3 id="input-requirements">Input requirements<a class="anchor" aria-label="anchor" href="#input-requirements"></a>
 </h3>
 <ul>
 <li>
 <code>strata_col</code>: provide the batch/strata column when it
-exists; if you omit it, a dummy single-level strata is created so all
+exists; if you omit it, a dummy single-level stratum is created so all
 samples are treated as one batch. If supplied, it is coerced to a factor
 (no NAs).</li>
 <li>
@@ -102,8 +184,10 @@ samples are treated as one batch. If supplied, it is coerced to a factor
 SERRF model.</li>
 <li>All <code>target_cols</code> must be numeric and <strong>contain no
 NA values</strong> (impute beforehand).</li>
-<li>At least three target features are required (SERRF needs predictors
-to model each feature).</li>
+<li>Ensure the number of target features exceeds
+<code>num_screen_SERRF</code> (default <code>10</code>), or lower
+<code>num_screen_SERRF</code> accordingly when testing on a small
+feature subset.</li>
 </ul>
 </div>
 <div class="section level3">
@@ -111,11 +195,11 @@ to model each feature).</li>
 </h3>
 <ul>
 <li>
-<code>num_screen_SERRF</code> (default 10) controls how many
-correlated features are screened per target; increase cautiously if you
-have many features and stable QC coverage.</li>
-<li>Inspect before/after QC CVs or PCA to verify batch drift is
-reduced.</li>
+<code>num_screen_SERRF</code> (default <code>10</code>) controls how
+many correlated features are screened per target; increase cautiously if
+you have many features and stable QC coverage.</li>
+<li>Inspect before/after QC variability or run-order plots with <a href="plot-omics-distributions.html"><code>plot_omics_distributions()</code></a>
+to verify that batch drift is reduced.</li>
 <li>Keep batches balanced: very small batches or few QC points can lead
 to unstable fits; consider merging sparse strata or adding QC if
 possible.</li>

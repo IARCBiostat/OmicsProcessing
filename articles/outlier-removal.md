@@ -1,10 +1,38 @@
 # Outlier removal with remove_outliers()
 
+## Preparing the example data
+
+The modular workflow operates directly on the flat untargeted LC-MS
+metabolomics dataset (`example_metabolomics`). Before detecting sample
+outliers, we first run
+[`filter_by_missingness()`](https://iarcbiostat.github.io/OmicsProcessing/reference/filter_by_missingness.md)
+to remove features and non-QC samples with \>50% missingness:
+
+``` r
+
+library(OmicsProcessing)
+
+data("example_metabolomics")
+df <- example_metabolomics
+
+filtered_df <- filter_by_missingness(
+  df,
+  row_thresh = 0.5,
+  col_thresh = 0.5,
+  target_cols = "@",
+  is_qc = grepl("^sQC", df$sample_type),
+  filter_order = "iterative"
+)
+
+dim(filtered_df)
+#> [1] 211  37
+```
+
 ## Outlier removal using PCA + LOF
 
 ``` r
 
-outlier_results <- OmicsProcessing::remove_outliers(
+outlier_results <- remove_outliers(
   filtered_df,
   target_cols = "@",
   is_qc = grepl("^sQC", filtered_df$sample_type),
@@ -13,22 +41,39 @@ outlier_results <- OmicsProcessing::remove_outliers(
   restore_missing_values = TRUE,
   return_ggplots = TRUE
 )
+#> # Outlier exclusion using PCA and LOF
+
 clean_df <- outlier_results$df_filtered
+outlier_results$excluded_ids
+#> [1] "26"  "102"
+dim(clean_df)
+#> [1] 209  37
 ```
 
 This function detects and removes outliers from the dataset using a
 PCA + Local Outlier Factor (LOF) workflow. Outliers are identified only
 among non-QC samples. Missing values can be imputed temporarily for
-detection, and original `NA`s can be restored afterward. If
-`return_ggplots = TRUE`, PCA plots are returned (see notes below). See
+detection, and original `NA`s can be restored afterward. When
+`return_ggplots = TRUE`, `outlier_results$plot_samples_outlier` contains
+a named list of PCA pair plots (with entry `".all"` when no
+stratification is used). See
 [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md).
+
+``` r
+
+outlier_results$plot_samples_outlier[[".all"]]
+```
+
+![](outlier-removal_files/figure-html/outlier-overall-plot-1.png)
 
 ### Optional: stratified outlier detection (`strata`)
 
 By default, **no stratification** is used (all non-QC samples are
-assessed together). You can optionally provide a **stratification
-variable** so that outlier detection runs **independently within each
-stratum**, and results are then merged:
+assessed together). When strong batch shifts are present before
+normalisation, running detection globally can mask within-batch
+outliers. You can optionally provide a **stratification variable** so
+that outlier detection runs **independently within each stratum**, and
+results are then merged:
 
 - Supply `strata` as either:
 
@@ -48,38 +93,67 @@ stratum**, and results are then merged:
   removes only those from the non-QC portion before recombining with QC
   rows.
 
-- When `return_ggplots = TRUE`, you’ll get a **named list of per-stratum
-  plots** in `outlier_results$plot_samples_outlier`.
+- When `return_ggplots = TRUE`, you receive a **named list of
+  per-stratum plots** in `plot_samples_outlier`.
 
-**Examples**
+#### 1. Stratify by a column (`batch`)
+
+Notice how stratifying by `"batch"` also detects the Batch 3 outlier
+(row `177`) that was masked by batch offsets in the unstratified run:
 
 ``` r
 
-## 1) No stratification (default)
-res <- OmicsProcessing::remove_outliers(
-  df, 
-  target_cols = c("f1","f2","f3"),
-  is_qc = df$sample_type == "sQC"
-)
-
-## 2) Stratify by a column (e.g., batch)
-res_batch <- OmicsProcessing::remove_outliers(
-  df, 
-  target_cols = c("f1","f2","f3"),
-  is_qc = df$sample_type == "sQC",
+res_batch <- remove_outliers(
+  filtered_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", filtered_df$sample_type),
   strata = "batch",
+  impute_method = "half-min-value",
+  restore_missing_values = TRUE,
   return_ggplots = TRUE
 )
+#> # Outlier exclusion using PCA and LOF 
+#> # Outlier exclusion using PCA and LOF 
+#> # Outlier exclusion using PCA and LOF
 
-## 3) Stratify by an external vector
-grp <- ifelse(df$center %in% c("C1","C2"), "C12", "C3")
-res_grp <- OmicsProcessing::remove_outliers(
-  df, 
-  target_cols = tidyselect::starts_with("feat_"),
-  is_qc = df$sample_type == "sQC",
+res_batch$excluded_ids
+#> [1] "26"  "89"  "102" "177"
+names(res_batch$plot_samples_outlier)
+#> [1] "Batch1" "Batch2" "Batch3"
+```
+
+``` r
+
+res_batch$plot_samples_outlier[["Batch1"]]
+```
+
+![](outlier-removal_files/figure-html/outlier-batch-plot-1.png)
+
+#### 2. Stratify by an external vector
+
+You can also pass any external grouping vector of length `nrow(df)`.
+Note that `target_cols` accepts `NULL`, a character vector of column
+names, or a single regular expression string (resolved via
+[`resolve_target_cols()`](https://iarcbiostat.github.io/OmicsProcessing/reference/resolve_target_cols.md)):
+
+``` r
+
+grp <- ifelse(filtered_df$center %in% c("C1", "C2"), "C12", "C3")
+
+res_grp <- remove_outliers(
+  filtered_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", filtered_df$sample_type),
   strata = grp,
-  restore_missing_values = TRUE
+  impute_method = "half-min-value",
+  restore_missing_values = TRUE,
+  return_ggplots = FALSE
 )
+#> # Outlier exclusion using PCA and LOF 
+#> # Outlier exclusion using PCA and LOF
+
+res_grp$excluded_ids
+#> [1] "102" "177"
 ```
 
 ### Implementation notes & requirements
@@ -94,14 +168,13 @@ res_grp <- OmicsProcessing::remove_outliers(
 Practical constraints:
 
 - You must have **enough non-QC samples per stratum** for PCA and LOF to
-  be meaningful. Very small strata (e.g., \< ~8–10 samples) may yield
-  unstable or invalid LOF results.
+  be meaningful.
+  [`bigutilsr::LOF()`](https://rdrr.io/pkg/bigutilsr/man/LOF.html) uses
+  neighbour sizes up to `K = 30` by default, so ensure
+  **`n_samples_stratum > 30`** for stable results.
 - Features in `target_cols` should be **numeric**, with **no infinite
   values**; missing values are handled by the optional imputation step
   but **constant/zero-variance features** can break PCA.
-- LOF requires a number of neighbors (`K`); if a stratum has too few
-  samples relative to `K`, `LOF()` may error or degenerate. As a rule of
-  thumb, ensure **`n_samples_stratum >> K`**.
 - Very high **p/n ratios** (many more features than samples) can make
   PCA and LOF unstable. Consider filtering features before running this
   step.

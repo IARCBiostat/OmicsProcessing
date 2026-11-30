@@ -21,7 +21,7 @@ remove_outliers(
   target_cols = NULL,
   is_qc = NULL,
   method = c("pca-lof-overall"),
-  impute_method = c(NULL, "half-min-value"),
+  impute_method = NULL,
   restore_missing_values = TRUE,
   return_ggplots = FALSE,
   strata = NULL
@@ -52,11 +52,11 @@ remove_outliers(
 
 - impute_method:
 
-  `NULL` or `"half-min-value"`. When set, missing values in
+  `NULL` (default) or `"half-min-value"`. When set, missing values in
   `target_cols` are imputed as half the minimum non-missing value—by
-  default **within each stratum**; if any \#' stratum has a target
-  column entirely `NA`, imputation is performed **globally** on non-QC
-  rows (see Missing-data policy).
+  default **within each stratum**; if any stratum has a target column
+  entirely `NA`, imputation is performed **globally** on non-QC rows
+  (see Missing-data policy).
 
 - restore_missing_values:
 

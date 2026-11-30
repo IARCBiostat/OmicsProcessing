@@ -15,21 +15,24 @@
     </button>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
-      <ul class="navbar-nav me-auto"><li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+      <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/process_data.html">Pipeline</a></li>
 <li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><a class="dropdown-item" href="../articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="../articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="../articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="../articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="../articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules"><li><a class="dropdown-item" href="../articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="../articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="../articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul></li>
+<li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul></div>
 
 
@@ -63,7 +66,7 @@
           <code><a href="build_omics_synthetic.html">build_omics_synthetic()</a></code>
 
         </dt>
-        <dd>Build synthetic omics data for plotting and normalisation examples</dd>
+        <dd>Build synthetic omics datasets for workflow examples and vignettes</dd>
 
         <dt>
 
@@ -109,24 +112,17 @@
 
         <dt>
 
-          <code><a href="data_features.html">data_features</a></code>
+          <code><a href="example_metabolomics.html">example_metabolomics</a></code>
 
         </dt>
-        <dd>Simulated Dataframe 1</dd>
+        <dd>Synthetic untargeted LC-MS metabolomics dataset (matched case-control)</dd>
 
         <dt>
 
-          <code><a href="data_meta_features.html">data_meta_features</a></code>
+          <code><a href="example_proteomics.html">example_proteomics</a></code>
 
         </dt>
-        <dd>Simulated Dataframe 2</dd>
-
-        <dt>
-
-          <code><a href="data_meta_samples.html">data_meta_samples</a></code>
-
-        </dt>
-        <dd>Simulated Dataframe 3</dd>
+        <dd>Synthetic Olink-style proteomics dataset (case-cohort)</dd>
 
         <dt>
 
@@ -214,13 +210,6 @@
 
         <dt>
 
-          <code><a href="omics_synthetic.html">omics_synthetic</a></code>
-
-        </dt>
-        <dd>Synthetic omics dataset for plotting and normalisation examples</dd>
-
-        <dt>
-
           <code><a href="outlier_pca_lof.html">outlier_pca_lof()</a></code>
 
         </dt>
@@ -232,13 +221,6 @@
 
         </dt>
         <dd>Parse mass/retention-time strings</dd>
-
-        <dt>
-
-          <code><a href="plot_normalization_comparison.html">plot_normalization_comparison()</a></code>
-
-        </dt>
-        <dd>Plot feature values before/after normalization by run order</dd>
 
         <dt>
 

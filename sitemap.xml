@@ -6,6 +6,7 @@
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/index.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/log-transformation.html</loc></url>
+<url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/modular-workflow.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/articles/process_data.html</loc></url>
@@ -21,9 +22,8 @@
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/cluster_features_by_retention_time.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/cols_keep_from_rows.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/data_check.html</loc></url>
-<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/data_features.html</loc></url>
-<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/data_meta_features.html</loc></url>
-<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/data_meta_samples.html</loc></url>
+<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/example_metabolomics.html</loc></url>
+<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/example_proteomics.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/exclude_features.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/exclude_samples.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/filter_by_missingness.html</loc></url>
@@ -38,11 +38,9 @@
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/index.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.html</loc></url>
-<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/omics_synthetic.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/parse_mass_rt.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/pipe.html</loc></url>
-<url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/plot_normalization_comparison.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/plot_omics_distributions.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/plot_scatter_omics_feature.html</loc></url>
 <url><loc>https://iarcbiostat.github.io/OmicsProcessing/reference/prepare_df_long.html</loc></url>

@@ -10,8 +10,8 @@
 <script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><meta property="og:title" content="OmicsProcessing">
-<meta name="description" content="Pre-analysis processing workflows for omics data: filtering, QC, and SERRF-based normalization with batch/strata support.">
-<meta property="og:description" content="Pre-analysis processing workflows for omics data: filtering, QC, and SERRF-based normalization with batch/strata support.">
+<meta name="description" content="Pre-analysis processing workflows for omics data: semi-automated pipeline and modular workflow for metabolomics and proteomics.">
+<meta property="og:description" content="Pre-analysis processing workflows for omics data: semi-automated pipeline and modular workflow for metabolomics and proteomics.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -30,26 +30,29 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/process_data.html">Pipeline</a></li>
 <li class="nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules">
+<li><a class="dropdown-item" href="articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/developer-guidelines.html">Contributing</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -60,168 +63,127 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="omicsprocessing">OmicsProcessing<a class="anchor" aria-label="anchor" href="#omicsprocessing"></a>
 </h1></div>
-<p>Pre-analysis processing for metabolomics and proteomics: missingness filtering, outlier handling, imputation, transformation, matched case-control handling, batch/plate correction, and SERRF-based normalisation across batches or strata.</p>
+<p>Pre-analysis processing for metabolomics and proteomics data: missingness filtering, PCA + LOF outlier detection, transformation, imputation (LOD, classical, or hybrid RF + LCMD), matched case-control handling, linear mixed-model plate/batch correction, QC-based SERRF normalisation, run-order diagnostics, and retention-time feature clustering.</p>
 <div class="section level2">
 <h2 id="choose-your-workflow">Choose your workflow<a class="anchor" aria-label="anchor" href="#choose-your-workflow"></a>
 </h2>
+<p><code>OmicsProcessing</code> offers two complementary workflows depending on your assay type and how much step-by-step control you need:</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr>
+<th></th>
+<th><strong>Pipeline (<code><a href="reference/process_data.html">process_data()</a></code>)</strong></th>
+<th><strong>Modules (step-by-step)</strong></th>
+</tr></thead>
+<tbody>
+<tr>
+<td><strong>Best for</strong></td>
+<td>Targeted proteomics (e.g., Olink) &amp; plate-based multi-batch studies</td>
+<td>Untargeted LC-MS metabolomics with pooled QC samples</td>
+</tr>
+<tr>
+<td><strong>Input format</strong></td>
+<td>Three tables: feature data, feature metadata, sample metadata</td>
+<td>Single flat data frame (samples + <code>"sQC"</code> rows, metadata + <code>"mass@rt"</code> features)</td>
+</tr>
+<tr>
+<td><strong>Missingness &amp; imputation</strong></td>
+<td>Threshold exclusions; <code>LOD</code>, <code>1/5th</code>, <code>KNN</code>, <code>PPCA</code>, <code>mean</code>, <code>median</code>, <code>RF</code>, <code>LCMD</code>
+</td>
+<td>QC-aware iterative filtering; hybrid <code>RF + LCMD</code> chosen per feature by OOB error</td>
+</tr>
+<tr>
+<td><strong>Normalisation</strong></td>
+<td>Linear mixed models (<code>lme4</code> / <code>nlme</code>) removing plate/batch &amp; unwanted covariates</td>
+<td>QC-trained SERRF Random Forest (<code><a href="reference/normalise_SERRF.html">normalise_SERRF()</a></code>) + run-order plots</td>
+</tr>
+<tr>
+<td><strong>Special features</strong></td>
+<td>Matched 1:1 case-control pair exclusion (<code>case_control = TRUE</code>)</td>
+<td>Stratified outlier removal &amp; retention-time feature clustering</td>
+</tr>
+<tr>
+<td><strong>Full walkthrough</strong></td>
+<td><a href="articles/process_data.html">Pipeline vignette</a></td>
+<td><a href="articles/modular-workflow.html">Complete modular workflow</a></td>
+</tr>
+</tbody>
+</table>
 <div class="section level3">
-<h3 id="semi-automated-pipeline-process_data">Semi-automated pipeline (<code>process_data()</code>)<a class="anchor" aria-label="anchor" href="#semi-automated-pipeline-process_data"></a>
+<h3 id="pipeline-process_data">Pipeline (<code>process_data()</code>)<a class="anchor" aria-label="anchor" href="#pipeline-process_data"></a>
 </h3>
-<ul>
-<li>End-to-end wrapper that can filter on missingness, impute, transform, remove outliers (PCA + LOF), handle matched case-control designs, correct for plate/batch effects, and centre/scale.</li>
-<li>Takes three data frames (feature data, feature metadata, sample metadata) and returns processed data plus exclusion IDs and PCA/LOF plots.</li>
-<li>Full walk-through: <a href="articles/process_data.html">Semi-automated pipeline</a>.</li>
-</ul>
+<p>An end-to-end wrapper where every step can be toggled on or off: missingness exclusions, imputation, transformation, PCA + LOF outlier exclusion, matched case-control handling, mixed-model plate/batch correction, and centring/scaling. Returns processed data, filtered metadata, exclusion IDs, and PCA/LOF diagnostic plots.</p>
+<p>→ Start with the <a href="articles/process_data.html">Pipeline vignette</a>.</p>
 </div>
 <div class="section level3">
-<h3 id="modular-workflow-build-your-own">Modular workflow (build your own)<a class="anchor" aria-label="anchor" href="#modular-workflow-build-your-own"></a>
+<h3 id="modules">Modules<a class="anchor" aria-label="anchor" href="#modules"></a>
 </h3>
-<ul>
-<li>Compose individual steps to suit your study design. Typical sequence:
-<ul>
-<li>Filter by missingness with <a href="reference/filter_by_missingness.html"><code>filter_by_missingness()</code></a> (<a href="articles/data-filtering.html">vignette</a>)</li>
-<li>Detect outlier samples with <a href="reference/remove_outliers.html"><code>remove_outliers()</code></a> (<a href="articles/outlier-removal.html">vignette</a>)</li>
-<li>Impute with RF, LCMD, or both via <a href="reference/hybrid_imputation.html"><code>hybrid_imputation()</code></a> (<a href="articles/hybrid-imputation.html">vignette</a>)</li>
-<li>Normalise with SERRF using <a href="reference/normalise_SERRF.html"><code>normalise_SERRF()</code></a> (<a href="articles/serrf-normalisation.html">vignette</a>)</li>
-<li>Compare run-order plots before and after normalisation with <code><a href="reference/plot_omics_distributions.html">plot_omics_distributions()</a></code> (<a href="articles/plot-omics-distributions.html">vignette</a>)</li>
-<li>Cluster features by RT or correlations using <a href="reference/cluster_features_by_retention_time.html"><code>cluster_features_by_retention_time()</code></a> (<a href="articles/feature-clustering.html">vignette</a>)</li>
-</ul>
+<p>Compose individual functions into a tailored workflow—each step has both an end-to-end walkthrough and a dedicated reference vignette:</p>
+<ol style="list-style-type: decimal">
+<li>
+<a href="articles/data-filtering.html">Data filtering</a> — <a href="reference/filter_by_missingness.html"><code>filter_by_missingness()</code></a>
 </li>
-</ul>
+<li>
+<a href="articles/outlier-removal.html">Outlier removal</a> — <a href="reference/remove_outliers.html"><code>remove_outliers()</code></a>
+</li>
+<li>
+<a href="articles/log-transformation.html">Log transformation</a> — <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p()</a></code> + <a href="reference/resolve_target_cols.html"><code>resolve_target_cols()</code></a>
+</li>
+<li>
+<a href="articles/hybrid-imputation.html">Hybrid imputation</a> — <a href="reference/hybrid_imputation.html"><code>hybrid_imputation()</code></a>
+</li>
+<li>
+<a href="articles/serrf-normalisation.html">SERRF normalisation</a> — <a href="reference/normalise_SERRF.html"><code>normalise_SERRF()</code></a>
+</li>
+<li>
+<a href="articles/plot-omics-distributions.html">Normalisation plot comparison</a> — <a href="reference/plot_omics_distributions.html"><code>plot_omics_distributions()</code></a>
+</li>
+<li>
+<a href="articles/feature-clustering.html">Feature clustering</a> — <a href="reference/cluster_features_by_retention_time.html"><code>cluster_features_by_retention_time()</code></a>
+</li>
+</ol>
+<p>→ Start with the <a href="articles/modular-workflow.html">Complete modular workflow</a>.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="quick-start">Quick start<a class="anchor" aria-label="anchor" href="#quick-start"></a>
+<h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
+<p>Install the development version from GitHub:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># install.packages("remotes")</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"IARCBiostat/OmicsProcessing"</span><span class="op">)</span></span>
-<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va">OmicsProcessing</span><span class="op">)</span></span></code></pre></div>
-<p>Run the semi-automated pipeline with three input tables:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">processed</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/process_data.html">process_data</a></span><span class="op">(</span></span>
-<span>  data <span class="op">=</span> <span class="va">data_features</span>,</span>
-<span>  data_meta_features <span class="op">=</span> <span class="va">data_meta_features</span>,</span>
-<span>  data_meta_samples <span class="op">=</span> <span class="va">data_meta_samples</span>,</span>
-<span>  col_samples <span class="op">=</span> <span class="st">"ID_sample"</span>,</span>
-<span>  exclusion_extreme_feature <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  exclusion_extreme_sample <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  imputation <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  transformation <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  outlier <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  plate_correction <span class="op">=</span> <span class="cn">TRUE</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<p>Or stitch together a modular workflow:</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Load data</span></span>
-<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="fu">readr</span><span class="fu">::</span><span class="fu">read_csv</span><span class="op">(</span><span class="st">"path/to/data"</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Filter by missingness</span></span>
-<span><span class="va">df_filtered</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/filter_by_missingness.html">filter_by_missingness</a></span><span class="op">(</span></span>
-<span>  <span class="va">df</span>,</span>
-<span>  row_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
-<span>  col_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
-<span>  filter_order <span class="op">=</span> <span class="st">"iterative"</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Detect outlier samples (PCA + LOF)</span></span>
-<span><span class="va">outliers</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
-<span>  <span class="va">df_filtered</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df_filtered</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
-<span>  method <span class="op">=</span> <span class="st">"pca-lof-overall"</span>,</span>
-<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
-<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
-<span><span class="op">)</span></span>
-<span><span class="va">df_clean</span> <span class="op">&lt;-</span> <span class="va">outliers</span><span class="op">$</span><span class="va">df_filtered</span></span>
-<span></span>
-<span><span class="co"># Log-transform features</span></span>
-<span><span class="va">df_clean</span> <span class="op">&lt;-</span> <span class="va">df_clean</span> <span class="op"><a href="reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu">tidyselect</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">contains</a></span><span class="op">(</span><span class="st">"@"</span><span class="op">)</span>, <span class="va">log1p</span><span class="op">)</span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Impute missing values (RF + LCMD)</span></span>
-<span><span class="va">df_imputed</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
-<span>  <span class="va">df_clean</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span></span>
-<span><span class="op">)</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
-<span></span>
-<span><span class="co"># SERRF normalisation</span></span>
-<span><span class="va">df_normalised</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
-<span>  <span class="va">df_imputed</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df_imputed</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
-<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span></span>
-<span><span class="op">)</span></span>
-<span></span>
-<span><span class="co"># Cluster features by RT using correlations</span></span>
-<span><span class="va">clusters</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time</a></span><span class="op">(</span></span>
-<span>  df <span class="op">=</span> <span class="va">df_normalised</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
-<span>  rt_height <span class="op">=</span> <span class="fl">0.07</span>,</span>
-<span>  method <span class="op">=</span> <span class="st">"correlations"</span>,</span>
-<span>  cut_height <span class="op">=</span> <span class="fl">0.26</span>,</span>
-<span>  corr_thresh <span class="op">=</span> <span class="fl">0.75</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<div class="section level3">
-<h3 id="quick-visual-check-after-normalisation">Quick visual check after normalisation<a class="anchor" aria-label="anchor" href="#quick-visual-check-after-normalisation"></a>
-</h3>
-<p>Before moving on to downstream analyses, it is often useful to inspect a few features manually. A simple strategy is to choose 3 features at random and compare their run-order profiles before and after normalisation with <a href="articles/plot-omics-distributions.html"><code>plot_omics_distributions()</code></a>.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
-<span><span class="va">sample_features</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample</a></span><span class="op">(</span><span class="va">target_cols</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span></span>
-<span><span class="fu"><a href="reference/plot_omics_distributions.html">plot_omics_distributions</a></span><span class="op">(</span></span>
-<span>  df <span class="op">=</span> <span class="va">df_imputed</span>,</span>
-<span>  df_comp <span class="op">=</span> <span class="va">df_normalised</span>,</span>
-<span>  target_cols <span class="op">=</span> <span class="va">sample_features</span>,</span>
-<span>  run_order <span class="op">=</span> <span class="st">"run_ord"</span>,</span>
-<span>  is_qc <span class="op">=</span> <span class="st">"is_qc"</span>,</span>
-<span>  batch <span class="op">=</span> <span class="st">"batch_id"</span>,</span>
-<span>  plate <span class="op">=</span> <span class="st">"plate_id"</span>,</span>
-<span>  title <span class="op">=</span> <span class="st">"Before normalisation"</span>,</span>
-<span>  title_comp <span class="op">=</span> <span class="st">"After normalisation"</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://iarcbiostat.github.io/OmicsProcessing">OmicsProcessing</a></span><span class="op">)</span></span></code></pre></div>
 </div>
+<div class="section level2">
+<h2 id="example-datasets">Example datasets<a class="anchor" aria-label="anchor" href="#example-datasets"></a>
+</h2>
+<p>The package includes two synthetic datasets generated by <a href="reference/build_omics_synthetic.html"><code>build_omics_synthetic()</code></a> so you can run every vignette out of the box:</p>
+<ul>
+<li>
+<a href="reference/example_proteomics.html"><code>example_proteomics</code></a> — Olink-style case-cohort proteomics study (210 samples × 40 UniProt NPX proteins with below-LOD missingness, plate/batch shifts, and outliers).</li>
+<li>
+<a href="reference/example_metabolomics.html"><code>example_metabolomics</code></a> — Untargeted LC-MS matched case-control metabolomics study (216 samples including 36 pooled <code>"sQC"</code> rows × 30 <code>"mass@rt"</code> features with run-order drift, MAR/MNAR missingness, outliers, and RT clusters).</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="developers--contributors">Developers &amp; Contributors<a class="anchor" aria-label="anchor" href="#developers--contributors"></a>
 </h2>
-<p>We welcome contributions to <strong>OmicsProcessing</strong>. Our priorities are clean code and good documentation.</p>
-<p>Please follow these guidelines: <a href="articles/developer-guidelines.html">Developers &amp; Contributors</a></p>
+<p>We welcome contributions to <strong>OmicsProcessing</strong>. See the <a href="articles/developer-guidelines.html">Developers &amp; Contributors</a> guide for coding, documentation, and testing guidelines, or browse the <a href="reference/index.html">Function reference</a>.</p>
 </div>
-<div class="section level2">
-<h2 id="resources">Resources<a class="anchor" aria-label="anchor" href="#resources"></a>
-</h2>
-<ul>
-<li>Data filtering vignette: <a href="articles/data-filtering.html">Filtering missingness</a>
-</li>
-<li>Outlier removal vignette: <a href="articles/outlier-removal.html">PCA + LOF outlier detection</a>
-</li>
-<li>Hybrid imputation vignette: <a href="articles/hybrid-imputation.html">Random Forest + LCMD</a>
-</li>
-<li>Function reference index: <a href="reference/index.html">All functions</a>
-</li>
-<li>Semi-automated pipeline details: <a href="articles/process_data.html">Semi-automated pipeline vignette</a>
-</li>
-<li>Log-transform features: <a href="articles/log-transformation.html">Log transformation (log1p)</a>
-</li>
-<li>SERRF batch correction: <a href="articles/serrf-normalisation.html">Batch correction using SERRF</a>
-</li>
-<li>Normalisation plot comparison: <a href="articles/plot-omics-distributions.html">Compare run-order plots before and after normalisation</a>
-</li>
-<li>Feature clustering: <a href="articles/feature-clustering.html">Retention-time clustering</a>
-</li>
-<li>Developers &amp; contributors: <a href="articles/developer-guidelines.html">Developer guide</a>
-</li>
+</div>
+  </main><aside class="col-md-3"><div class="links">
+<h2 data-toc-skip>Links</h2>
+<ul class="list-unstyled">
+<li><a href="https://github.com/IARCBiostat/OmicsProcessing/" class="external-link">Browse source code</a></li>
+<li><a href="https://github.com/IARCBiostat/OmicsProcessing/issues" class="external-link">Report a bug</a></li>
 </ul>
 </div>
-</div>
-  </main><aside class="col-md-3"><div class="license">
+
+<div class="license">
 <h2 data-toc-skip>License</h2>
 <ul class="list-unstyled">
 <li>GPL (&gt;= 3)</li>

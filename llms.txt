@@ -1,46 +1,77 @@
 # OmicsProcessing
 
-Pre-analysis processing for metabolomics and proteomics: missingness
-filtering, outlier handling, imputation, transformation, matched
-case-control handling, batch/plate correction, and SERRF-based
-normalisation across batches or strata.
+Pre-analysis processing for metabolomics and proteomics data:
+missingness filtering, PCA + LOF outlier detection, transformation,
+imputation (LOD, classical, or hybrid RF + LCMD), matched case-control
+handling, linear mixed-model plate/batch correction, QC-based SERRF
+normalisation, run-order diagnostics, and retention-time feature
+clustering.
 
 ## Choose your workflow
 
-### Semi-automated pipeline (`process_data()`)
+`OmicsProcessing` offers two complementary workflows depending on your
+assay type and how much step-by-step control you need:
 
-- End-to-end wrapper that can filter on missingness, impute, transform,
-  remove outliers (PCA + LOF), handle matched case-control designs,
-  correct for plate/batch effects, and centre/scale.
-- Takes three data frames (feature data, feature metadata, sample
-  metadata) and returns processed data plus exclusion IDs and PCA/LOF
-  plots.
-- Full walk-through: [Semi-automated
-  pipeline](https://iarcbiostat.github.io/OmicsProcessing/articles/process_data.md).
+|  | **Pipeline ([`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md))** | **Modules (step-by-step)** |
+|----|----|----|
+| **Best for** | Targeted proteomics (e.g., Olink) & plate-based multi-batch studies | Untargeted LC-MS metabolomics with pooled QC samples |
+| **Input format** | Three tables: feature data, feature metadata, sample metadata | Single flat data frame (samples + `"sQC"` rows, metadata + `"mass@rt"` features) |
+| **Missingness & imputation** | Threshold exclusions; `LOD`, `1/5th`, `KNN`, `PPCA`, `mean`, `median`, `RF`, `LCMD` | QC-aware iterative filtering; hybrid `RF + LCMD` chosen per feature by OOB error |
+| **Normalisation** | Linear mixed models (`lme4` / `nlme`) removing plate/batch & unwanted covariates | QC-trained SERRF Random Forest ([`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)) + run-order plots |
+| **Special features** | Matched 1:1 case-control pair exclusion (`case_control = TRUE`) | Stratified outlier removal & retention-time feature clustering |
+| **Full walkthrough** | [Pipeline vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/process_data.md) | [Complete modular workflow](https://iarcbiostat.github.io/OmicsProcessing/articles/modular-workflow.md) |
 
-### Modular workflow (build your own)
+### Pipeline (`process_data()`)
 
-- Compose individual steps to suit your study design. Typical sequence:
-  - Filter by missingness with
+An end-to-end wrapper where every step can be toggled on or off:
+missingness exclusions, imputation, transformation, PCA + LOF outlier
+exclusion, matched case-control handling, mixed-model plate/batch
+correction, and centring/scaling. Returns processed data, filtered
+metadata, exclusion IDs, and PCA/LOF diagnostic plots.
+
+→ Start with the [Pipeline
+vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/process_data.md).
+
+### Modules
+
+Compose individual functions into a tailored workflow—each step has both
+an end-to-end walkthrough and a dedicated reference vignette:
+
+1.  [Data
+    filtering](https://iarcbiostat.github.io/OmicsProcessing/articles/data-filtering.md)
+    —
     [`filter_by_missingness()`](https://iarcbiostat.github.io/OmicsProcessing/reference/filter_by_missingness.md)
-    ([vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/data-filtering.md))
-  - Detect outlier samples with
+2.  [Outlier
+    removal](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md)
+    —
     [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md)
-    ([vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md))
-  - Impute with RF, LCMD, or both via
+3.  [Log
+    transformation](https://iarcbiostat.github.io/OmicsProcessing/articles/log-transformation.md)
+    — [`log1p()`](https://rdrr.io/r/base/Log.html) +
+    [`resolve_target_cols()`](https://iarcbiostat.github.io/OmicsProcessing/reference/resolve_target_cols.md)
+4.  [Hybrid
+    imputation](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.md)
+    —
     [`hybrid_imputation()`](https://iarcbiostat.github.io/OmicsProcessing/reference/hybrid_imputation.md)
-    ([vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.md))
-  - Normalise with SERRF using
+5.  [SERRF
+    normalisation](https://iarcbiostat.github.io/OmicsProcessing/articles/serrf-normalisation.md)
+    —
     [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
-    ([vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/serrf-normalisation.md))
-  - Compare run-order plots before and after normalisation with
+6.  [Normalisation plot
+    comparison](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md)
+    —
     [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_omics_distributions.md)
-    ([vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md))
-  - Cluster features by RT or correlations using
+7.  [Feature
+    clustering](https://iarcbiostat.github.io/OmicsProcessing/articles/feature-clustering.md)
+    —
     [`cluster_features_by_retention_time()`](https://iarcbiostat.github.io/OmicsProcessing/reference/cluster_features_by_retention_time.md)
-    ([vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/feature-clustering.md))
 
-## Quick start
+→ Start with the [Complete modular
+workflow](https://iarcbiostat.github.io/OmicsProcessing/articles/modular-workflow.md).
+
+## Installation
+
+Install the development version from GitHub:
 
 ``` r
 
@@ -49,141 +80,29 @@ remotes::install_github("IARCBiostat/OmicsProcessing")
 library(OmicsProcessing)
 ```
 
-Run the semi-automated pipeline with three input tables:
+## Example datasets
 
-``` r
+The package includes two synthetic datasets generated by
+[`build_omics_synthetic()`](https://iarcbiostat.github.io/OmicsProcessing/reference/build_omics_synthetic.md)
+so you can run every vignette out of the box:
 
-processed <- process_data(
-  data = data_features,
-  data_meta_features = data_meta_features,
-  data_meta_samples = data_meta_samples,
-  col_samples = "ID_sample",
-  exclusion_extreme_feature = TRUE,
-  exclusion_extreme_sample = TRUE,
-  imputation = TRUE,
-  transformation = TRUE,
-  outlier = TRUE,
-  plate_correction = TRUE
-)
-```
-
-Or stitch together a modular workflow:
-
-``` r
-
-# Load data
-df <- readr::read_csv("path/to/data")
-
-# Filter by missingness
-df_filtered <- filter_by_missingness(
-  df,
-  row_thresh = 0.5,
-  col_thresh = 0.5,
-  target_cols = "@",
-  is_qc = grepl("^sQC", df$sample_type),
-  filter_order = "iterative"
-)
-
-# Detect outlier samples (PCA + LOF)
-outliers <- remove_outliers(
-  df_filtered,
-  target_cols = "@",
-  is_qc = grepl("^sQC", df_filtered$sample_type),
-  method = "pca-lof-overall",
-  impute_method = "half-min-value",
-  restore_missing_values = TRUE,
-  return_ggplots = FALSE
-)
-df_clean <- outliers$df_filtered
-
-# Log-transform features
-df_clean <- df_clean %>%
-  dplyr::mutate(dplyr::across(tidyselect::contains("@"), log1p))
-
-# Impute missing values (RF + LCMD)
-df_imputed <- hybrid_imputation(
-  df_clean,
-  target_cols = "@",
-  method = "RF-LCMD",
-  oobe_threshold = 0.1
-)$hybrid_rf_lcmd
-
-# SERRF normalisation
-df_normalised <- normalise_SERRF(
-  df_imputed,
-  target_cols = "@",
-  is_qc = grepl("^sQC", df_imputed$sample_type),
-  strata_col = "batch"
-)
-
-# Cluster features by RT using correlations
-clusters <- cluster_features_by_retention_time(
-  df = df_normalised,
-  target_cols = "@",
-  rt_height = 0.07,
-  method = "correlations",
-  cut_height = 0.26,
-  corr_thresh = 0.75
-)
-```
-
-### Quick visual check after normalisation
-
-Before moving on to downstream analyses, it is often useful to inspect a
-few features manually. A simple strategy is to choose 3 features at
-random and compare their run-order profiles before and after
-normalisation with
-[`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md).
-
-``` r
-
-set.seed(1)
-sample_features <- sample(target_cols, 3)
-
-plot_omics_distributions(
-  df = df_imputed,
-  df_comp = df_normalised,
-  target_cols = sample_features,
-  run_order = "run_ord",
-  is_qc = "is_qc",
-  batch = "batch_id",
-  plate = "plate_id",
-  title = "Before normalisation",
-  title_comp = "After normalisation"
-)
-```
+- [`example_proteomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_proteomics.md)
+  — Olink-style case-cohort proteomics study (210 samples × 40 UniProt
+  NPX proteins with below-LOD missingness, plate/batch shifts, and
+  outliers).
+- [`example_metabolomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_metabolomics.md)
+  — Untargeted LC-MS matched case-control metabolomics study (216
+  samples including 36 pooled `"sQC"` rows × 30 `"mass@rt"` features
+  with run-order drift, MAR/MNAR missingness, outliers, and RT
+  clusters).
 
 ## Developers & Contributors
 
-We welcome contributions to **OmicsProcessing**. Our priorities are
-clean code and good documentation.
-
-Please follow these guidelines: [Developers &
+We welcome contributions to **OmicsProcessing**. See the [Developers &
 Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-guidelines.md)
-
-## Resources
-
-- Data filtering vignette: [Filtering
-  missingness](https://iarcbiostat.github.io/OmicsProcessing/articles/data-filtering.md)
-- Outlier removal vignette: [PCA + LOF outlier
-  detection](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md)
-- Hybrid imputation vignette: [Random Forest +
-  LCMD](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.md)
-- Function reference index: [All
-  functions](https://iarcbiostat.github.io/OmicsProcessing/reference/index.md)
-- Semi-automated pipeline details: [Semi-automated pipeline
-  vignette](https://iarcbiostat.github.io/OmicsProcessing/articles/process_data.md)
-- Log-transform features: [Log transformation
-  (log1p)](https://iarcbiostat.github.io/OmicsProcessing/articles/log-transformation.md)
-- SERRF batch correction: [Batch correction using
-  SERRF](https://iarcbiostat.github.io/OmicsProcessing/articles/serrf-normalisation.md)
-- Normalisation plot comparison: [Compare run-order plots before and
-  after
-  normalisation](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md)
-- Feature clustering: [Retention-time
-  clustering](https://iarcbiostat.github.io/OmicsProcessing/articles/feature-clustering.md)
-- Developers & contributors: [Developer
-  guide](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-guidelines.md)
+guide for coding, documentation, and testing guidelines, or browse the
+[Function
+reference](https://iarcbiostat.github.io/OmicsProcessing/reference/index.md).
 
 # Package index
 
@@ -192,7 +111,7 @@ Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-g
 - [`FUNnormalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/FUNnormalization_residualMixedModels.md)
   : Compute Residuals Using Mixed Models
 - [`build_omics_synthetic()`](https://iarcbiostat.github.io/OmicsProcessing/reference/build_omics_synthetic.md)
-  : Build synthetic omics data for plotting and normalisation examples
+  : Build synthetic omics datasets for workflow examples and vignettes
 - [`calculate_ICC()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC.md)
   : Calculate Intraclass Correlation Coefficient (ICC)
 - [`calculate_ICC_parallel()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC_parallel.md)
@@ -205,12 +124,11 @@ Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-g
   : Cluster features by retention time and summarise within clusters
 - [`data_check()`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_check.md)
   : check required columns
-- [`data_features`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_features.md)
-  : Simulated Dataframe 1
-- [`data_meta_features`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_meta_features.md)
-  : Simulated Dataframe 2
-- [`data_meta_samples`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_meta_samples.md)
-  : Simulated Dataframe 3
+- [`example_metabolomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_metabolomics.md)
+  : Synthetic untargeted LC-MS metabolomics dataset (matched
+  case-control)
+- [`example_proteomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_proteomics.md)
+  : Synthetic Olink-style proteomics dataset (case-cohort)
 - [`exclude_features()`](https://iarcbiostat.github.io/OmicsProcessing/reference/exclude_features.md)
   : Exclude features with X misingness
 - [`exclude_samples()`](https://iarcbiostat.github.io/OmicsProcessing/reference/exclude_samples.md)
@@ -236,14 +154,10 @@ Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-g
   : SERRF Normalization
 - [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md)
   : Normalize feature Data Using Residual Mixed Models
-- [`omics_synthetic`](https://iarcbiostat.github.io/OmicsProcessing/reference/omics_synthetic.md)
-  : Synthetic omics dataset for plotting and normalisation examples
 - [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
   : PCA-Based Outlier Detection Using LOF
 - [`parse_mass_rt()`](https://iarcbiostat.github.io/OmicsProcessing/reference/parse_mass_rt.md)
   : Parse mass/retention-time strings
-- [`plot_normalization_comparison()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_normalization_comparison.md)
-  : Plot feature values before/after normalization by run order
 - [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_omics_distributions.md)
   : Plot feature values by run order for reference and comparison data
 - [`plot_scatter_omics_feature()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_scatter_omics_feature.md)
@@ -269,23 +183,39 @@ Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-g
 
 # Articles
 
-### All vignettes
+### Pipeline
 
-- [Data filtering with
-  filter_by_missingness()](https://iarcbiostat.github.io/OmicsProcessing/articles/data-filtering.md):
-- [Developers &
-  Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-guidelines.md):
-- [Feature clustering by retention
-  time](https://iarcbiostat.github.io/OmicsProcessing/articles/feature-clustering.md):
-- [Hybrid imputation with RF +
-  LCMD](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.md):
-- [Log transformation with
-  log1p()](https://iarcbiostat.github.io/OmicsProcessing/articles/log-transformation.md):
-- [Outlier removal with
-  remove_outliers()](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md):
-- [Normalisation plot
-  comparison](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md):
+End-to-end semi-automated processing with
+[`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md).
+
 - [Semi-automated pipeline with
   process_data()](https://iarcbiostat.github.io/OmicsProcessing/articles/process_data.md):
+
+### Modules
+
+Step-by-step modular workflow for untargeted LC-MS metabolomics and
+custom designs.
+
+- [Complete modular
+  workflow](https://iarcbiostat.github.io/OmicsProcessing/articles/modular-workflow.md):
+- [Data filtering with
+  filter_by_missingness()](https://iarcbiostat.github.io/OmicsProcessing/articles/data-filtering.md):
+- [Outlier removal with
+  remove_outliers()](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md):
+- [Log transformation with
+  log1p()](https://iarcbiostat.github.io/OmicsProcessing/articles/log-transformation.md):
+- [Hybrid imputation with RF +
+  LCMD](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.md):
 - [Batch correction using
   SERRF](https://iarcbiostat.github.io/OmicsProcessing/articles/serrf-normalisation.md):
+- [Normalisation plot
+  comparison](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md):
+- [Feature clustering by retention
+  time](https://iarcbiostat.github.io/OmicsProcessing/articles/feature-clustering.md):
+
+### Developers & Contributors
+
+Guidelines for contributing code, documentation, and unit tests.
+
+- [Developers &
+  Contributors](https://iarcbiostat.github.io/OmicsProcessing/articles/developer-guidelines.md):

@@ -5,7 +5,7 @@
 - [`FUNnormalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/FUNnormalization_residualMixedModels.md)
   : Compute Residuals Using Mixed Models
 - [`build_omics_synthetic()`](https://iarcbiostat.github.io/OmicsProcessing/reference/build_omics_synthetic.md)
-  : Build synthetic omics data for plotting and normalisation examples
+  : Build synthetic omics datasets for workflow examples and vignettes
 - [`calculate_ICC()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC.md)
   : Calculate Intraclass Correlation Coefficient (ICC)
 - [`calculate_ICC_parallel()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC_parallel.md)
@@ -18,12 +18,11 @@
   : Cluster features by retention time and summarise within clusters
 - [`data_check()`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_check.md)
   : check required columns
-- [`data_features`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_features.md)
-  : Simulated Dataframe 1
-- [`data_meta_features`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_meta_features.md)
-  : Simulated Dataframe 2
-- [`data_meta_samples`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_meta_samples.md)
-  : Simulated Dataframe 3
+- [`example_metabolomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_metabolomics.md)
+  : Synthetic untargeted LC-MS metabolomics dataset (matched
+  case-control)
+- [`example_proteomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_proteomics.md)
+  : Synthetic Olink-style proteomics dataset (case-cohort)
 - [`exclude_features()`](https://iarcbiostat.github.io/OmicsProcessing/reference/exclude_features.md)
   : Exclude features with X misingness
 - [`exclude_samples()`](https://iarcbiostat.github.io/OmicsProcessing/reference/exclude_samples.md)
@@ -49,14 +48,10 @@
   : SERRF Normalization
 - [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md)
   : Normalize feature Data Using Residual Mixed Models
-- [`omics_synthetic`](https://iarcbiostat.github.io/OmicsProcessing/reference/omics_synthetic.md)
-  : Synthetic omics dataset for plotting and normalisation examples
 - [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
   : PCA-Based Outlier Detection Using LOF
 - [`parse_mass_rt()`](https://iarcbiostat.github.io/OmicsProcessing/reference/parse_mass_rt.md)
   : Parse mass/retention-time strings
-- [`plot_normalization_comparison()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_normalization_comparison.md)
-  : Plot feature values before/after normalization by run order
 - [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_omics_distributions.md)
   : Plot feature values by run order for reference and comparison data
 - [`plot_scatter_omics_feature()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_scatter_omics_feature.md)

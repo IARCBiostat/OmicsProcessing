@@ -28,26 +28,29 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
-<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/process_data.html">Pipeline</a></li>
 <li class="active nav-item dropdown">
-  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
-  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
-<li><a class="dropdown-item" href="../articles/data-filtering.html">Data filtering with filter_by_missingness()</a></li>
-    <li><a class="dropdown-item" href="../articles/developer-guidelines.html">Developers &amp; Contributors</a></li>
-    <li><a class="dropdown-item" href="../articles/feature-clustering.html">Feature clustering by retention time</a></li>
-    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">Hybrid imputation with RF + LCMD</a></li>
-    <li><a class="dropdown-item" href="../articles/log-transformation.html">Log transformation with log1p()</a></li>
-    <li><a class="dropdown-item" href="../articles/outlier-removal.html">Outlier removal with remove_outliers()</a></li>
-    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">Normalisation plot comparison</a></li>
-    <li><a class="dropdown-item" href="../articles/process_data.html">Semi-automated pipeline with process_data()</a></li>
-    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">Batch correction using SERRF</a></li>
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-modules" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Modules</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-modules">
+<li><a class="dropdown-item" href="../articles/modular-workflow.html">Complete modular workflow</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/data-filtering.html">1. Data filtering</a></li>
+    <li><a class="dropdown-item" href="../articles/outlier-removal.html">2. Outlier removal</a></li>
+    <li><a class="dropdown-item" href="../articles/log-transformation.html">3. Log transformation</a></li>
+    <li><a class="dropdown-item" href="../articles/hybrid-imputation.html">4. Hybrid imputation</a></li>
+    <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
+    <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
+    <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul>
 </li>
+<li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul>
 <ul class="navbar-nav">
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/IARCBiostat/OmicsProcessing/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -64,117 +67,182 @@
       <h1>Feature clustering by retention time</h1>
             
       
-
+      <small class="dont-index">Source: <a href="https://github.com/IARCBiostat/OmicsProcessing/blob/main/vignettes/feature-clustering.Rmd" class="external-link"><code>vignettes/feature-clustering.Rmd</code></a></small>
       <div class="d-none name"><code>feature-clustering.Rmd</code></div>
     </div>
 
     
     
 <div class="section level2">
-<h2 id="cluster-features-by-retention-time">Cluster features by retention time<a class="anchor" aria-label="anchor" href="#cluster-features-by-retention-time"></a>
+<h2 id="preparing-the-example-data">Preparing the example data<a class="anchor" aria-label="anchor" href="#preparing-the-example-data"></a>
 </h2>
-<p><code><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time()</a></code> groups features
-that elute together, based on similar retention times (RTs). It returns
-a data frame that includes all unclustered features
-<strong>unchanged</strong>, plus <strong>one representative per
-cluster</strong>. The <code>representatives_map</code> output shows
-which original features each representative corresponds to. See the
-function reference for further details: <a href="../reference/cluster_features_by_retention_time.html"><code>cluster_features_by_retention_time()</code></a>.</p>
 <blockquote>
 <p><strong>Prerequisites:</strong> use <strong>imputed and
 normalised</strong> data before applying RT clustering. This procedure
 assumes no missing values and benefits from stabilised intensity
 profiles.</p>
 </blockquote>
-<p>The <code>is_qc</code> argument prevents QC-designated rows from
-contributing to the clustering. Typically, <code>is_qc</code> should be
-set to <code>NULL</code> so that all samples contribute.</p>
+<p>Here we prepare <code>imputed_df</code> (pre-normalisation) and
+<code>normalised_df</code> (SERRF-normalised) from
+<code>example_metabolomics</code> by applying missingness filtering,
+outlier removal, log transformation, hybrid imputation, and SERRF
+normalisation:</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://iarcbiostat.github.io/OmicsProcessing">OmicsProcessing</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="st">"example_metabolomics"</span><span class="op">)</span></span>
+<span><span class="va">df</span> <span class="op">&lt;-</span> <span class="va">example_metabolomics</span></span>
+<span></span>
+<span><span class="va">filtered_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/filter_by_missingness.html">filter_by_missingness</a></span><span class="op">(</span></span>
+<span>  <span class="va">df</span>,</span>
+<span>  row_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  col_thresh <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  filter_order <span class="op">=</span> <span class="st">"iterative"</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
+<span>  <span class="va">filtered_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">filtered_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"pca-lof-overall"</span>,</span>
+<span>  impute_method <span class="op">=</span> <span class="st">"half-min-value"</span>,</span>
+<span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span><span class="op">$</span><span class="va">df_filtered</span> <span class="op"><a href="../reference/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html" class="external-link">mutate</a></span><span class="op">(</span><span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/across.html" class="external-link">across</a></span><span class="op">(</span><span class="fu">tidyselect</span><span class="fu">::</span><span class="fu"><a href="https://tidyselect.r-lib.org/reference/starts_with.html" class="external-link">contains</a></span><span class="op">(</span><span class="st">"@"</span><span class="op">)</span>, <span class="va">log1p</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
+<span></span>
+<span><span class="va">imputed_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span>  <span class="va">clean_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">clean_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="op">)</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
+<span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
+<span></span>
+<span><span class="va">normalised_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
+<span>  <span class="va">imputed_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">imputed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; 1 out of 26 features normalised ( 4 %)</span></span>
+<span><span class="co">#&gt; 3 out of 26 features normalised ( 12 %)</span></span>
+<span><span class="co">#&gt; 5 out of 26 features normalised ( 19 %)</span></span>
+<span><span class="co">#&gt; 7 out of 26 features normalised ( 27 %)</span></span>
+<span><span class="co">#&gt; 9 out of 26 features normalised ( 35 %)</span></span>
+<span><span class="co">#&gt; 11 out of 26 features normalised ( 42 %)</span></span>
+<span><span class="co">#&gt; 13 out of 26 features normalised ( 50 %)</span></span>
+<span><span class="co">#&gt; 15 out of 26 features normalised ( 58 %)</span></span>
+<span><span class="co">#&gt; 17 out of 26 features normalised ( 65 %)</span></span>
+<span><span class="co">#&gt; 19 out of 26 features normalised ( 73 %)</span></span>
+<span><span class="co">#&gt; 21 out of 26 features normalised ( 81 %)</span></span>
+<span><span class="co">#&gt; 23 out of 26 features normalised ( 88 %)</span></span>
+<span><span class="co">#&gt; 25 out of 26 features normalised ( 96 %)</span></span>
+<span><span class="co">#&gt; 26 out of 26 features normalised ( 100 %)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="cluster-features-by-retention-time">Cluster features by retention time<a class="anchor" aria-label="anchor" href="#cluster-features-by-retention-time"></a>
+</h2>
+<p><code><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time()</a></code> groups features
+that elute together based on similar retention times (RTs), extracted
+from <code>"mass@rt"</code> feature names. It returns a data frame that
+includes all non-target metadata columns and unclustered features
+<strong>unchanged</strong>, plus <strong>one representative per
+cluster</strong>. The <code>representatives_map</code> output records
+which original features each representative corresponds to. See the
+function reference for details: <a href="../reference/cluster_features_by_retention_time.html"><code>cluster_features_by_retention_time()</code></a>.</p>
+<p>The <code>is_qc</code> argument excludes QC-designated rows from
+clustering and drops them from the returned <code>clustered_df</code> so
+pooled QC profiles do not bias biological feature correlations. Leave
+<code>is_qc = NULL</code> only if QC samples have already been removed
+from <code>df</code>.</p>
 <div class="section level3">
-<h3 id="how-representatives-are-selected-with-the-scores-method">How representatives are selected with the “scores” method<a class="anchor" aria-label="anchor" href="#how-representatives-are-selected-with-the-scores-method"></a>
+<h3 id="how-representatives-are-selected-with-the-scores-method">How representatives are selected with the <code>"scores"</code>
+method<a class="anchor" aria-label="anchor" href="#how-representatives-are-selected-with-the-scores-method"></a>
 </h3>
-<p>The “scores” method clusters features by RT and returns <strong>one
-representative per RT cluster</strong> based on the input score. It
-employs <a href="../reference/get_features_representatives_based_on_scores.html"><code>get_features_representatives_based_on_scores()</code></a>.
-This helper is called internally by
-<code><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time()</a></code>; you do not need to
-invoke it explicitly.</p>
+<p>The <code>"scores"</code> method clusters features by RT and selects
+<strong>one existing feature per correlated subcluster</strong> based on
+a user-supplied score vector. Internally it calls <a href="../reference/get_features_representatives_based_on_scores.html"><code>get_features_representatives_based_on_scores()</code></a>.</p>
 <p>For each RT-based cluster:</p>
 <ul>
 <li>Single-feature clusters: the feature is returned unchanged.</li>
-<li>Multi-feature clusters: the feature with the <strong>highest
+<li>Multi-feature clusters: features are subclustered using
+<code>corr_thresh</code>, the feature with the <strong>highest
 score</strong> is selected as the representative, and
-<code>representatives_map</code> records all members that it
-represents.</li>
+<code>representatives_map</code> records all members it represents.</li>
 </ul>
 </div>
 <div class="section level3">
 <h3 id="example-1-score-based-representatives-mean-intensity-before-normalisation">Example 1: Score-based representatives (mean intensity before
 normalisation)<a class="anchor" aria-label="anchor" href="#example-1-score-based-representatives-mean-intensity-before-normalisation"></a>
 </h3>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># Assume `imputed_df` is your imputed, SERRF-normalised data</span></span>
-<span><span class="co"># Use pre-normalisation means as scores</span></span>
-<span><span class="va">target_cols</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/resolve_target_cols.html">resolve_target_cols</a></span><span class="op">(</span><span class="va">clean_df</span>, <span class="st">"@"</span><span class="op">)</span></span>
-<span><span class="va">scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">pre_normalised_df</span><span class="op">[</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span></span>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">target_cols</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/resolve_target_cols.html">resolve_target_cols</a></span><span class="op">(</span><span class="va">normalised_df</span>, <span class="st">"@"</span><span class="op">)</span></span>
+<span><span class="va">is_qc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">normalised_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">res_scores</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time</a></span><span class="op">(</span></span>
+<span><span class="co"># Use pre-normalisation mean intensities across study samples as scores</span></span>
+<span><span class="va">scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">imputed_df</span><span class="op">[</span><span class="op">!</span><span class="va">is_qc</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">res_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time</a></span><span class="op">(</span></span>
 <span>  df <span class="op">=</span> <span class="va">normalised_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="va">target_cols</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="va">is_qc</span>,</span>
 <span>  rt_height <span class="op">=</span> <span class="fl">0.07</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"scores"</span>,</span>
 <span>  corr_thresh <span class="op">=</span> <span class="fl">0.75</span>,</span>
 <span>  scores <span class="op">=</span> <span class="va">scores</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">clustered_df</span> <span class="op">&lt;-</span> <span class="va">res_scores</span><span class="op">$</span><span class="va">clustered_df</span>     <span class="co"># original features + representatives</span></span>
-<span><span class="va">rep_map</span> <span class="op">&lt;-</span> <span class="va">res_scores</span><span class="op">$</span><span class="va">representatives_map</span>   <span class="co"># mapping of representatives to raw features</span></span></code></pre></div>
+<span><span class="va">clustered_df</span> <span class="op">&lt;-</span> <span class="va">res_scores</span><span class="op">$</span><span class="va">clustered_df</span>     <span class="co"># metadata + unclustered + representatives</span></span>
+<span><span class="va">rep_map</span> <span class="op">&lt;-</span> <span class="va">res_scores</span><span class="op">$</span><span class="va">representatives_map</span>   <span class="co"># mapping of representatives to raw features</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">clustered_df</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 173  36</span></span>
+<span><span class="va">rep_map</span></span>
+<span><span class="co">#&gt; $`225.035@2.53`</span></span>
+<span><span class="co">#&gt; [1] "203.053@2.50" "225.035@2.53"</span></span></code></pre></div>
 <p>The <code>rt_height</code> parameter defines the maximum RT span for
 forming a cluster: features whose RTs differ by less than this value are
-grouped. Within each RT‑based group, pairwise correlations between
-features are calculated, and the features are further partitioned into
-correlation‑based subclusters. The supplied <code>scores</code>
-determine the representative feature for each subcluster. In this
-example, pre-normalisation mean intensities serve as scores;
-consequently, each representative is the feature with the highest mean
-intensity before normalisation.</p>
-<p>The <code>representatives_map</code> lists representatives as names,
-with vectors of raw feature names as their values. In effect, features
-with similar retention times are identified, and among those with high
-correlation, the feature with the highest pre‑normalisation mean
-intensity is selected as the representative.</p>
+grouped. Within each RT-based group, pairwise correlations between
+features are calculated and partitioned at <code>corr_thresh</code>. The
+supplied <code>scores</code> determine the representative feature for
+each subcluster (here, the feature with the highest pre-normalisation
+mean intensity).</p>
 </div>
 <div class="section level3">
-<h3 id="how-representatives-are-selected-with-the-correlation-method">How representatives are selected with the correlation method<a class="anchor" aria-label="anchor" href="#how-representatives-are-selected-with-the-correlation-method"></a>
+<h3 id="how-representatives-are-selected-with-the-correlations-method">How representatives are selected with the
+<code>"correlations"</code> method<a class="anchor" aria-label="anchor" href="#how-representatives-are-selected-with-the-correlations-method"></a>
 </h3>
-<p>With <code>method = "correlations"</code>, the features are first
-grouped together by the <code>rt_height</code> (like the scores method).
-Then, a secondary correlation-based clustering step is applied within
-each RT-defined group. Clustering behaviour is governed by
-<code>corr_thresh</code> and <code>cut_height</code>:</p>
+<p>With <code>method = "correlations"</code>, features are first grouped
+by <code>rt_height</code>, and then summarised within each RT group
+according to <code>corr_thresh</code> and <code>cut_height</code>:</p>
 <ul>
-<li><p>RT cluster of size 1: retained unchanged.</p></li>
-<li>
-<p>RT cluster of size 2:</p>
+<li>RT cluster of size 1: retained unchanged.</li>
+<li>RT cluster of size 2:
 <ul>
-<li>If <code>|corr| ≥ corr_thresh</code>, the pair is summarised as a
-synthetic PC1 feature.</li>
+<li>If <code>|corr| &gt;= corr_thresh</code>, the pair is summarised as
+a synthetic PC1 feature (<code>SynthFeat@*</code>).</li>
 <li>Otherwise, both features are retained.</li>
 </ul>
 </li>
-<li><p>RT cluster of size ≥3: hierarchical clustering (ClustOfVar) is
-cut at <code>cut_height</code>, and each resulting sub-cluster is
-summarised as a synthetic PC1, aligned to the first feature in that
-sub-cluster.</p></li>
+<li>RT cluster of size ≥ 3: hierarchical clustering
+(<code>ClustOfVar</code>) is cut at <code>cut_height</code>, and each
+resulting multi-feature subcluster is summarised as a synthetic PC1
+oriented to have positive correlation with its first feature.</li>
 </ul>
-<p>In all cases, the <code>representatives_map</code> lists synthetic
-feature names and records the raw features incorporated into each
-synthetic representative.</p>
+<p>In all cases, <code>representatives_map</code> maps each synthetic
+feature name to the original features incorporated into it.</p>
 </div>
 <div class="section level3">
 <h3 id="example-2-correlation-based-summarisation-within-rt-clusters">Example 2: Correlation-based summarisation within RT clusters<a class="anchor" aria-label="anchor" href="#example-2-correlation-based-summarisation-within-rt-clusters"></a>
 </h3>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">res_corr</span> <span class="op">&lt;-</span> <span class="fu">OmicsProcessing</span><span class="fu">::</span><span class="fu"><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time</a></span><span class="op">(</span></span>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res_corr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/cluster_features_by_retention_time.html">cluster_features_by_retention_time</a></span><span class="op">(</span></span>
 <span>  df <span class="op">=</span> <span class="va">normalised_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">normalised_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
@@ -185,24 +253,30 @@ synthetic representative.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">clustered_df_corr</span> <span class="op">&lt;-</span> <span class="va">res_corr</span><span class="op">$</span><span class="va">clustered_df</span></span>
-<span><span class="va">rep_map_corr</span> <span class="op">&lt;-</span> <span class="va">res_corr</span><span class="op">$</span><span class="va">representatives_map</span></span></code></pre></div>
+<span><span class="va">rep_map_corr</span> <span class="op">&lt;-</span> <span class="va">res_corr</span><span class="op">$</span><span class="va">representatives_map</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">clustered_df_corr</span><span class="op">)</span></span>
+<span><span class="co">#&gt; [1] 173  36</span></span>
+<span><span class="va">rep_map_corr</span></span>
+<span><span class="co">#&gt; $`SynthFeat@1`</span></span>
+<span><span class="co">#&gt; [1] "203.053@2.50" "225.035@2.53"</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="tips">Tips<a class="anchor" aria-label="anchor" href="#tips"></a>
 </h3>
 <ul>
 <li>Set <code>rt_height</code> to reflect the instrument’s RT precision;
-smaller values produce more, and tighter, RT clusters.</li>
+smaller values produce tighter RT clusters.</li>
 <li>For <code>"scores"</code>, ensure that <code>scores</code> is a
 <strong>named numeric vector</strong> aligned with
-<code>target_cols</code>. Using pre-normalisation means is a simple and
-efficient strategy.</li>
+<code>target_cols</code>. Using pre-normalisation mean intensities
+across study samples is a simple, interpretable choice.</li>
 <li>For <code>"correlations"</code>, tune <code>cut_height</code> and
 <code>corr_thresh</code> to adjust the merging stringency for correlated
 features.</li>
-<li>Always inspect the <code>representatives_map</code> to understand
-how each representative relates to original features, particularly for
-reporting, audit trails, or sensitivity analyses.</li>
+<li>Always inspect <code>representatives_map</code> to trace each
+representative back to its original features for reporting, audit
+trails, or sensitivity analyses.</li>
 </ul>
 </div>
 </div>

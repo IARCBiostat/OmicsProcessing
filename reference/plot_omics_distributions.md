@@ -70,7 +70,7 @@ plot_omics_distributions(
 - title:
 
   Optional title for the reference plot. If `df_comp` is not `NULL` and
-  `title_ref` is `NULL`, the default title is `"Reference"`. Default is
+  `title` is `NULL`, the default title is `"Reference"`. Default is
   `NULL`.
 
 - df_comp:
@@ -93,7 +93,7 @@ plot_omics_distributions(
 
 ## Value
 
-Invisibly returns a plot object:
+Returns a plot object:
 
 - If `df_comp` is `NULL`, a single `ggplot2` plot for the reference
   data.
