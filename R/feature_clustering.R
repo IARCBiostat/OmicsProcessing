@@ -91,7 +91,6 @@
 #' @seealso
 #'   \code{\link{resolve_target_cols}},
 #'   \code{\link{parse_mass_rt}},
-#'   \code{\link{cluster_hierarchical}},
 #'   \code{\link{get_features_representatives_based_on_scores}},
 #'   \code{\link{cluster_features_based_on_correlations}}
 #'
@@ -528,9 +527,9 @@ get_features_representatives_based_on_scores <- function(
         dplyr::select(dplyr::all_of(cluster)) %>%
         as.matrix()
 
-      dist_mat <- as.dist(1 - abs(cor(feature_matrix)))
-      hc <- hclust(dist_mat, method = "average")
-      subclusters <- cutree(hc, h = 1 - corr_thresh)
+      dist_mat <- stats::as.dist(1 - abs(stats::cor(feature_matrix)))
+      hc <- stats::hclust(dist_mat, method = "average")
+      subclusters <- stats::cutree(hc, h = 1 - corr_thresh)
       cluster_list <- split(names(subclusters), subclusters)
 
       for (j in seq_along(cluster_list)) {
