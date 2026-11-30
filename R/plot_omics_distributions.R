@@ -200,15 +200,7 @@ plot_omics_distributions <- function(
 #'   \item{plate}{Factor plate assignment.}
 #' }
 #'
-#' @examples
-#' df_long <- prepare_df_long(
-#'   df = df,
-#'   target_cols = c("feat1", "feat2"),
-#'   run_order = "injection_order",
-#'   is_qc = "qc_flag",
-#'   batch = "batch",
-#'   plate = "plate"
-#' )
+#' @noRd
 prepare_df_long <- function(
   df,
   target_cols,
@@ -264,7 +256,7 @@ prepare_df_long <- function(
 #' status. Optional vertical lines indicate batch boundaries.
 #'
 #' @param df_long A long-format data frame produced by
-#'   \code{OmicsProcessing::prepare_df_long()}.
+#'   \code{prepare_df_long()}.
 #' @param title Optional plot title.
 #' @param batch Optional character scalar specifying the batch column.
 #'   If provided, vertical dotted lines are drawn at batch boundaries.
@@ -272,14 +264,7 @@ prepare_df_long <- function(
 #'
 #' @return A \code{ggplot2} object.
 #'
-#' @examples
-#' p <- plot_scatter_omics_feature(
-#'   df_long = df_long,
-#'   title = "Before normalisation",
-#'   batch = "batch",
-#'   point_size = 1
-#' )
-#' print(p)
+#' @noRd
 plot_scatter_omics_feature <- function(
   df_long,
   title = NULL,
