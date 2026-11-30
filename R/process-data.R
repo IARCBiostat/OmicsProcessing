@@ -618,6 +618,7 @@ exclude_samples <- function(
 #'   "LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD".
 #' @param col_LOD (Optional) Character name of the column in `df_meta_features` containing the limit of detection (LOD) values, required for "LOD" imputation.
 #' @param col_features (Optional) Character name of the column in `df_meta_features` containing feature names, required for "LOD" imputation.
+#' @param n_cores (Optional) Positive integer number of CPU cores to use when `imputation_method = "RF"`. Defaults to `1L` (sequential). When `n_cores > 1`, capped to available cores and feature count, and the cluster is always stopped on exit.
 #'
 #' @return A data frame (`df`) with imputed values.
 #'
@@ -627,7 +628,8 @@ impute_data <- function(
     df_meta_features = NULL,
     imputation_method = "mean",
     col_features = NULL,
-    col_LOD = NULL) {
+    col_LOD = NULL,
+    n_cores = 1L) {
   # Define valid imputation methods
   valid_imputation_methods <- c("LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD")
 
@@ -662,7 +664,12 @@ impute_data <- function(
     "1/5th" = {
       cat("## Imputation using 1/5th lowest detected value \n")
       df <- df %>%
-        dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), ~ ifelse(is.na(.), 1 / 5 * min(., na.rm = TRUE), .))) %>%
+        dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), function(x) {
+          if (all(is.na(x))) {
+            return(x)
+          }
+          ifelse(is.na(x), (1 / 5) * min(x, na.rm = TRUE), x)
+        })) %>%
         tibble::as_tibble() %>%
         tibble::add_column(id = rownames(df), .before = 1) %>%
         tibble::column_to_rownames(var = "id")
@@ -709,16 +716,27 @@ impute_data <- function(
     },
     "RF" = {
       cat("## Imputation using random forest \n")
-      cl <- parallel::makeCluster(7)
-      doParallel::registerDoParallel(cl)
+      if (is.null(n_cores) || !is.numeric(n_cores) || length(n_cores) != 1L || is.na(n_cores) || n_cores <= 1) {
+        n_cores_use <- 1L
+      } else {
+        avail_cores <- parallel::detectCores()
+        if (is.na(avail_cores)) avail_cores <- 1L
+        n_cores_use <- as.integer(min(n_cores, avail_cores, ncol(df)))
+      }
+      if (n_cores_use > 1L) {
+        cl <- register_cluster(n_cores_use)
+        on.exit(unregister_cluster(cl), add = TRUE)
+        parallel_mode <- "variables"
+      } else {
+        parallel_mode <- "no"
+      }
       df <- df %>%
         as.matrix() %>%
-        missForest::missForest(parallelize = "variables", verbose = TRUE) %>%
+        missForest::missForest(parallelize = parallel_mode, verbose = TRUE) %>%
         .$ximp %>% # Extract the imputed data
         tibble::as_tibble() %>%
         tibble::add_column(id = rownames(df), .before = 1) %>%
         tibble::column_to_rownames(var = "id")
-      parallel::stopCluster(cl)
     },
     "LCMD" = {
       cat("## Imputation using LCMD method (QRILC with fallback to MinProb) \n")

@@ -9,7 +9,8 @@ impute_data(
   df_meta_features = NULL,
   imputation_method = "mean",
   col_features = NULL,
-  col_LOD = NULL
+  col_LOD = NULL,
+  n_cores = 1L
 )
 }
 \arguments{
@@ -23,6 +24,8 @@ impute_data(
 \item{col_features}{(Optional) Character name of the column in \code{df_meta_features} containing feature names, required for "LOD" imputation.}
 
 \item{col_LOD}{(Optional) Character name of the column in \code{df_meta_features} containing the limit of detection (LOD) values, required for "LOD" imputation.}
+
+\item{n_cores}{(Optional) Positive integer number of CPU cores to use when \code{imputation_method = "RF"}. Defaults to \code{1L} (sequential). When \code{n_cores > 1}, capped to available cores and feature count, and the cluster is always stopped on exit.}
 }
 \value{
 A data frame (\code{df}) with imputed values.
