@@ -2,13 +2,18 @@
 % Please edit documentation in R/cluster_registration.R
 \name{unregister_cluster}
 \alias{unregister_cluster}
-\title{Unregister a parallel cluster used for parallel processing.}
+\title{Unregister a parallel cluster used for parallel processing}
 \usage{
 unregister_cluster(cluster = NULL)
 }
 \arguments{
-\item{cluster}{The parallel cluster object to be unregistered (default is NULL).}
+\item{cluster}{The parallel cluster object to stop and unregister (default is \code{NULL}).}
+}
+\value{
+Invisibly returns \code{NULL}.
 }
 \description{
-This function unregisters a previously registered parallel cluster used for parallel processing in R.
+Stops a previously registered parallel cluster (if provided) and resets the
+\pkg{foreach} backend to sequential execution via
+\code{foreach::registerDoSEQ()}.
 }
