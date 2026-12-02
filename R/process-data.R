@@ -618,6 +618,10 @@ exclude_samples <- function(
 #'   "LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD".
 #' @param col_LOD (Optional) Character name of the column in `df_meta_features` containing the limit of detection (LOD) values, required for "LOD" imputation.
 #' @param col_features (Optional) Character name of the column in `df_meta_features` containing feature names, required for "LOD" imputation.
+#' @param lcmd_log_transform Character string controlling log-space imputation for
+#'   `imputation_method = "LCMD"`: `"auto"` (default; automatically applies
+#'   `log()` / `exp()` for strictly positive right-skewed features or when raw
+#'   QRILC would draw non-positive values), `"always"`, or `"never"`.
 #'
 #' @return A data frame (`df`) with imputed values.
 #'
@@ -627,7 +631,8 @@ impute_data <- function(
     df_meta_features = NULL,
     imputation_method = "mean",
     col_features = NULL,
-    col_LOD = NULL) {
+    col_LOD = NULL,
+    lcmd_log_transform = c("auto", "always", "never")) {
   # Define valid imputation methods
   valid_imputation_methods <- c("LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD")
 
@@ -721,25 +726,19 @@ impute_data <- function(
       parallel::stopCluster(cl)
     },
     "LCMD" = {
-      cat("## Imputation using LCMD method (QRILC with fallback to MinProb) \n")
-      df <- tryCatch(
-        {
-          imputeLCMD::impute.MAR.MNAR(as.matrix(df),
-            model.selector = imputeLCMD::model.Selector(df),
-            method.MNAR = "QRILC"
-          )
-        },
-        error = function(e) {
-          cat("QRILC failed. Retrying with MinProb. Error: ", e$message, "\n")
-          imputeLCMD::impute.MAR.MNAR(as.matrix(df),
-            model.selector = imputeLCMD::model.Selector(df),
-            method.MNAR = "MinProb"
-          )
-        }
-      ) %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+      cat("## Imputation using feature-wise LCMD (QRILC with column-wise MinProb fallback) \n")
+      lcmd_log_transform <- match.arg(lcmd_log_transform)
+      orig_rn <- rownames(df)
+      imp_mat <- impute_lcmd_columnwise(
+        mat = as.matrix(df),
+        method.MNAR = "QRILC",
+        tune.sigma = 0.3,
+        q = 0.01,
+        log_transform = lcmd_log_transform,
+        fallback_minprob = TRUE
+      )
+      df <- as.data.frame(imp_mat, check.names = FALSE)
+      rownames(df) <- orig_rn
     }
   )
 

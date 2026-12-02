@@ -9,7 +9,8 @@ impute_data(
   df_meta_features = NULL,
   imputation_method = "mean",
   col_features = NULL,
-  col_LOD = NULL
+  col_LOD = NULL,
+  lcmd_log_transform = c("auto", "always", "never")
 )
 }
 \arguments{
@@ -23,6 +24,11 @@ impute_data(
 \item{col_features}{(Optional) Character name of the column in \code{df_meta_features} containing feature names, required for "LOD" imputation.}
 
 \item{col_LOD}{(Optional) Character name of the column in \code{df_meta_features} containing the limit of detection (LOD) values, required for "LOD" imputation.}
+
+\item{lcmd_log_transform}{Character string controlling log-space imputation for
+\code{imputation_method = "LCMD"}: \code{"auto"} (default; automatically applies
+\code{log()} / \code{exp()} for strictly positive right-skewed features or when raw
+QRILC would draw non-positive values), \code{"always"}, or \code{"never"}.}
 }
 \value{
 A data frame (\code{df}) with imputed values.
