@@ -15,8 +15,8 @@ Supported values are "InvRank", "Log10", "Log10Capped", and "Log10ExclExtremes".
 \value{
 A list containing:
 \item{df}{The transformed data frame with the applied method.}
-\item{transformation_method}{The label of the applied transformation method.}
-\item{centre_scale}{A label indicating whether the data was centered and scaled (TRUE or NA).}
+\item{transformation_method}{Character label of the applied transformation method, or \code{"FALSE"} if skipped.}
+\item{centre_scale}{Character label (\code{"TRUE"} or \code{"FALSE"}) indicating whether the transformation centered and scaled the data.}
 If conditions are not met for the specified transformation method, the original data frame will be returned in the list.
 }
 \description{
