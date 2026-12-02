@@ -2,29 +2,47 @@
 % Please edit documentation in R/process-data.R
 \name{filter_case_control}
 \alias{filter_case_control}
-\title{Filter Samples Based on Case Control Criteria}
+\title{Filter Samples Based on Case-Control Matched-Set Validity}
 \usage{
-filter_case_control(df, df_meta_samples, col_case_control, col_samples)
+filter_case_control(
+  df,
+  df_meta_samples,
+  col_case_control,
+  col_samples,
+  col_case_status = NULL
+)
 }
 \arguments{
 \item{df}{A data frame containing feature data where rows represent samples and columns represent features.}
 
-\item{df_meta_samples}{A data frame containing sample metadata with at least the column specified by \code{col_case_control}.}
+\item{df_meta_samples}{A data frame containing sample metadata with at least the columns specified by \code{col_case_control} and \code{col_samples}.}
 
-\item{col_case_control}{A string specifying the column name in \code{df_meta_samples} that indicates case control groups.}
+\item{col_case_control}{A string specifying the column name in \code{df_meta_samples} that contains matched case-control set IDs.}
 
-\item{col_samples}{A string specifying the column name in \code{df_meta_samples} to use for sample filtering (e.g., ID column).}
+\item{col_samples}{A string specifying the column name in \code{df_meta_samples} containing sample IDs matching \code{rownames(df)}.}
+
+\item{col_case_status}{Optional string specifying the column name in \code{df_meta_samples} containing case/control status (e.g., \code{1}/\code{0} or \code{"case"}/\code{"control"}). Default is \code{NULL}.}
 }
 \value{
 A list containing:
-\itemize{
-\item \code{filtered_df}: The filtered feature data frame.
-\item \code{filtered_samples}: The filtered sample data frame.
-\item \code{excluded_ids}: A vector of IDs of excluded samples.
+\describe{
+\item{df}{The filtered feature data frame (preserving rownames and 1-column data frame structure).}
+\item{df_meta_samples}{The filtered sample metadata data frame.}
+\item{id_samples_casecontrol}{Character vector of sample IDs excluded due to invalid or incomplete matched sets.}
 }
 }
 \description{
-This function filters the samples in the provided data frame based on case control criteria.
-It excludes individuals without a matched caseset and those matched casesets with
-more than two individuals. It also provides information on excluded samples.
+Filters samples in \code{df} and \code{df_meta_samples} to retain only valid
+matched case-control sets among samples present in \code{df}. Rows with
+\code{NA} in \code{col_case_control} are always excluded (never grouped into
+a matched set).
+}
+\details{
+When \code{col_case_status} is supplied (recommended), a matched set is
+retained if and only if it contains at least two distinct non-\code{NA}
+status values (i.e., at least one case and at least one control), supporting
+1:1, 1:2, and general 1:M matched designs while dropping degenerate sets such
+as 0-case/2-control sets left behind after outlier exclusion. When
+\code{col_case_status} is \code{NULL}, sets with fewer than 2 samples are
+dropped and sets of size \code{>= 2} are retained with a warning.
 }
