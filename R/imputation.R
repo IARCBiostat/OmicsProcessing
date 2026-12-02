@@ -138,57 +138,201 @@ run_rf_imputation <- function(df, target_cols, control_RF = list()) {
     list(imputed = rf_result$ximp, oob = feature_oob)
 }
 
-#' Run LCMD Imputation (Overall)
+#' @noRd
+sample_skewness <- function(x) {
+    x <- x[is.finite(x)]
+    if (length(x) < 3L) {
+        return(0)
+    }
+    s <- stats::sd(x)
+    if (is.na(s) || s == 0) {
+        return(0)
+    }
+    mean(((x - mean(x)) / s)^3)
+}
+
+#' @noRd
+should_log_transform_lcmd <- function(x_obs, log_transform = c("auto", "always", "never")) {
+    log_transform <- match.arg(log_transform)
+    if (identical(log_transform, "never")) {
+        return(FALSE)
+    }
+    if (identical(log_transform, "always")) {
+        if (any(x_obs <= 0)) {
+            stop("LCMD imputation failed: `log_transform = \"always\"` requires all observed values to be strictly positive (> 0).")
+        }
+        return(TRUE)
+    }
+    if (!all(x_obs > 0) || length(x_obs) < 3L) {
+        return(FALSE)
+    }
+    s <- stats::sd(x_obs)
+    if (is.na(s) || s == 0) {
+        return(FALSE)
+    }
+    skew_raw <- sample_skewness(x_obs)
+    skew_log <- sample_skewness(log(x_obs))
+    isTRUE(skew_raw > 1 && abs(skew_log) < abs(skew_raw))
+}
+
+#' @noRd
+impute_minprob_col <- function(work, na_idx, q = 0.01, tune.sigma = 0.3) {
+    x_obs <- work[-na_idx]
+    q_low <- stats::quantile(x_obs, probs = q, na.rm = TRUE, names = FALSE)
+    sd_col <- stats::sd(x_obs)
+    if (is.na(sd_col) || sd_col == 0) {
+        return(rep(q_low, length(na_idx)))
+    }
+    stats::rnorm(length(na_idx), mean = q_low, sd = sd_col * tune.sigma)
+}
+
+#' Feature-wise (column-wise) LCMD imputation on a samples x features matrix
+#' @noRd
+impute_lcmd_columnwise <- function(mat,
+                                   method.MNAR = "QRILC",
+                                   tune.sigma = 0.3,
+                                   q = 0.01,
+                                   log_transform = c("auto", "always", "never"),
+                                   fallback_minprob = TRUE) {
+    log_transform <- match.arg(log_transform)
+    if (!method.MNAR %in% c("QRILC", "MinProb", "MinDet")) {
+        stop("LCMD imputation failed: unsupported `method.MNAR` ('", method.MNAR, "'). Choose from: QRILC, MinProb, MinDet.")
+    }
+
+    all_na_cols <- apply(mat, 2L, function(col) all(is.na(col)))
+    if (any(all_na_cols)) {
+        col_names <- colnames(mat)
+        if (is.null(col_names)) col_names <- as.character(seq_len(ncol(mat)))
+        stop(
+            "LCMD imputation failed: target column(s) entirely missing: ",
+            paste(col_names[all_na_cols], collapse = ", ")
+        )
+    }
+
+    for (j in seq_len(ncol(mat))) {
+        x <- mat[, j]
+        na_idx <- which(is.na(x))
+        if (length(na_idx) == 0L) {
+            next
+        }
+
+        x_obs <- x[-na_idx]
+        all_pos <- all(x_obs > 0)
+        use_log <- should_log_transform_lcmd(x_obs, log_transform)
+
+        impute_one_col <- function(in_log) {
+            work <- if (in_log) log(x) else x
+            w_obs <- work[-na_idx]
+            w_sd <- stats::sd(w_obs)
+            p_na <- length(na_idx) / length(work)
+
+            if (identical(method.MNAR, "MinDet")) {
+                imp <- rep(stats::quantile(w_obs, probs = q, na.rm = TRUE, names = FALSE), length(na_idx))
+            } else if (identical(method.MNAR, "MinProb")) {
+                imp <- impute_minprob_col(work, na_idx, q = q, tune.sigma = tune.sigma)
+            } else {
+                imp <- NULL
+                if (length(w_obs) >= 2L && !is.na(w_sd) && w_sd > 0 && p_na < 0.99) {
+                    imp <- tryCatch(
+                        {
+                            res_q <- imputeLCMD::impute.QRILC(matrix(work, ncol = 1L), tune.sigma = tune.sigma)[[1L]]
+                            res_q[na_idx, 1L]
+                        },
+                        error = function(e) NULL
+                    )
+                }
+                if (is.null(imp) || any(!is.finite(imp))) {
+                    if (isTRUE(fallback_minprob)) {
+                        imp <- impute_minprob_col(work, na_idx, q = q, tune.sigma = tune.sigma)
+                    } else if (is.na(w_sd) || w_sd == 0) {
+                        imp <- rep(w_obs[1L], length(na_idx))
+                    } else {
+                        col_lbl <- if (!is.null(colnames(mat))) colnames(mat)[j] else as.character(j)
+                        stop("LCMD imputation failed: QRILC failed for column '", col_lbl, "'.")
+                    }
+                }
+            }
+
+            if (in_log) exp(imp) else imp
+        }
+
+        imp_vals <- impute_one_col(use_log)
+
+        # Safety net: strictly positive inputs in auto mode must never receive <= 0 draws
+        if (identical(log_transform, "auto") && !use_log && all_pos && any(imp_vals <= 0)) {
+            imp_vals <- impute_one_col(TRUE)
+        }
+
+        mat[na_idx, j] <- imp_vals
+    }
+
+    mat
+}
+
+#' Run LCMD Imputation (Feature-Wise)
 #'
-#' Performs left-censored missing data (LCMD) imputation using
-#' \code{imputeLCMD::impute.MAR.MNAR()} in overall mode.
+#' Performs feature-wise (column-wise) left-censored missing data (LCMD)
+#' imputation on a \code{samples x features} data frame. Each feature column is
+#' imputed independently from its own lower tail via QRILC
+#' (\code{imputeLCMD::impute.QRILC()}), column-wise \code{"MinProb"}, or
+#' column-wise \code{"MinDet"}, avoiding both sample-vs-feature orientation
+#' mismatches and cross-feature scale contamination.
 #'
-#' @param df A data frame containing the data to impute.
-#' @param target_cols A character vector of column names to be imputed.
+#' When \code{log_transform = "auto"} (default), strictly positive,
+#' right-skewed raw-intensity features (or strictly positive features where
+#' native-scale QRILC would draw non-positive values) are automatically imputed
+#' on the natural-log scale and back-transformed with \code{exp()}, guaranteeing
+#' strictly positive imputed intensities below the feature's lower tail.
+#'
+#' @param df A data frame containing the data to impute (rows = samples, columns = features).
+#' @param target_cols A character vector of column names (or regex) to be imputed.
 #' @param control_LCMD A named list of optional arguments:
 #'   \describe{
-#'     \item{\code{method.MAR}}{Method for MAR imputation (e.g., "KNN").}
-#'     \item{\code{method.MNAR}}{Method for MNAR imputation (e.g., "QRILC", "MinProb").}
-#'     Additional arguments accepted by \code{imputeLCMD::impute.MAR.MNAR()} may also be included.
+#'     \item{\code{method.MNAR}}{MNAR imputation method: \code{"QRILC"} (default), \code{"MinProb"}, or \code{"MinDet"}.}
+#'     \item{\code{method.MAR}}{Retained for backward-compatible validation (\code{"KNN"}, \code{"MLE"}, or \code{"SVD"}).}
+#'     \item{\code{tune.sigma}}{Numeric SD scaling factor for QRILC / column-wise MinProb (default \code{0.3}).}
+#'     \item{\code{q}}{Lower-tail quantile used by \code{"MinProb"} / \code{"MinDet"} (default \code{0.01}).}
+#'     \item{\code{log_transform}}{One of \code{"auto"} (default), \code{"always"}, or \code{"never"} controlling log-space imputation for strictly positive right-skewed features.}
 #'   }
 #'
-#' @return A data frame of the same shape and order as the input, with imputed values.
+#' @return A data frame of the same shape, column names, and row names as the
+#'   selected subset of \code{df}, with missing values imputed.
 #' @export
 run_lcmd_imputation <- function(df, target_cols, control_LCMD = list()) {
     target_cols <- resolve_target_cols(df, target_cols)
 
     data_to_impute <- df[, target_cols, drop = FALSE]
     check_dataframe_validity(data_to_impute)
-    
+
     default_args <- list(
         method.MAR = "KNN",
-        method.MNAR = "QRILC"
+        method.MNAR = "QRILC",
+        tune.sigma = 0.3,
+        q = 0.01,
+        log_transform = "auto"
     )
+    cfg <- utils::modifyList(default_args, control_LCMD)
 
-    # Set all values as MNAR in the model selector
-    model_selector <- imputeLCMD::model.Selector(data_to_impute)
-    model_selector[[1]] <- rep(0, length(model_selector[[1]])) # 0 = MNAR
-
-    imputation_args <- utils::modifyList(
-        c(
-            list(dataSet.mvs = as.matrix(data_to_impute), model.selector = model_selector),
-            default_args
-        ),
-        control_LCMD
-    )
-
-    imputation_args <- filter_function_args(imputation_args, imputeLCMD::impute.MAR.MNAR)
-
-    result <- try(
-        do.call(imputeLCMD::impute.MAR.MNAR, imputation_args),
-        silent = TRUE
-    )
-
-    if (inherits(result, "try-error")) {
-        stop("LCMD imputation failed: ", conditionMessage(attr(result, "condition")))
+    if (!cfg$method.MAR %in% c("KNN", "MLE", "SVD")) {
+        stop("LCMD imputation failed: invalid `method.MAR` ('", cfg$method.MAR, "'). Choose from: KNN, MLE, SVD.")
+    }
+    if (!cfg$method.MNAR %in% c("QRILC", "MinProb", "MinDet")) {
+        stop("LCMD imputation failed: invalid `method.MNAR` ('", cfg$method.MNAR, "'). Choose from: QRILC, MinProb, MinDet.")
+    }
+    if (!cfg$log_transform %in% c("auto", "always", "never")) {
+        stop("LCMD imputation failed: invalid `log_transform` ('", cfg$log_transform, "'). Choose from: auto, always, never.")
     }
 
-    imputed_df <- as.data.frame(result)
+    result <- impute_lcmd_columnwise(
+        mat = as.matrix(data_to_impute),
+        method.MNAR = cfg$method.MNAR,
+        tune.sigma = cfg$tune.sigma,
+        q = cfg$q,
+        log_transform = cfg$log_transform,
+        fallback_minprob = TRUE
+    )
+
+    imputed_df <- as.data.frame(result, check.names = FALSE)
     rownames(imputed_df) <- rownames(data_to_impute)
     colnames(imputed_df) <- target_cols
 
