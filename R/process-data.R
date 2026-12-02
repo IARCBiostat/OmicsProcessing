@@ -618,6 +618,11 @@ exclude_samples <- function(
 #'   "LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD".
 #' @param col_LOD (Optional) Character name of the column in `df_meta_features` containing the limit of detection (LOD) values, required for "LOD" imputation.
 #' @param col_features (Optional) Character name of the column in `df_meta_features` containing feature names, required for "LOD" imputation.
+#' @param knn_k Positive integer number of nearest neighboring features for
+#'   `imputation_method = "KNN"` (default `10L`). Features are standardized
+#'   before distance calculation, sign-aligned so positively and negatively
+#'   correlated neighbors both contribute, inverse-distance-squared weighted,
+#'   and back-transformed to original units.
 #' @param lcmd_log_transform Character string controlling log-space imputation for
 #'   `imputation_method = "LCMD"`: `"auto"` (default; automatically applies
 #'   `log()` / `exp()` for strictly positive right-skewed features or when raw
@@ -632,6 +637,7 @@ impute_data <- function(
     imputation_method = "mean",
     col_features = NULL,
     col_LOD = NULL,
+    knn_k = 10L,
     lcmd_log_transform = c("auto", "always", "never")) {
   # Define valid imputation methods
   valid_imputation_methods <- c("LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD")
@@ -673,26 +679,22 @@ impute_data <- function(
         tibble::column_to_rownames(var = "id")
     },
     "KNN" = {
-      cat("## Imputation using KNN \n")
-      df <- df %>%
-        as.matrix() %>% # Convert to matrix
-        t() %>% # Transpose the matrix
-        impute::impute.knn(colmax = 1) %>% # Perform KNN imputation
-        .$data %>% # Extract the imputed data
-        t() %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+      cat("## Imputation using standardized distance-weighted KNN \n")
+      orig_rn <- rownames(df)
+      imp_mat <- impute_knn_scaled(as.matrix(df), k = knn_k)
+      df <- as.data.frame(imp_mat, check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "PPCA" = {
       cat("## Imputation using probabilistic PCA \n")
-      df <- df %>%
+      orig_rn <- rownames(df)
+      n_pcs <- max(1L, min(3L, ncol(df) - 1L, nrow(df) - 1L))
+      imp_mat <- df %>%
         as.matrix() %>%
-        pcaMethods::pca(nPcs = 3, method = "PPCA") %>%
-        pcaMethods::completeObs() %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+        pcaMethods::pca(nPcs = n_pcs, method = "ppca", scale = "uv") %>%
+        pcaMethods::completeObs()
+      df <- as.data.frame(imp_mat, check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "median" = {
       cat("## Imputation using median \n")

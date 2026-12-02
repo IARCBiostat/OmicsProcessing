@@ -338,3 +338,80 @@ run_lcmd_imputation <- function(df, target_cols, control_LCMD = list()) {
 
     return(imputed_df)
 }
+
+#' Standardized, sign-aligned, distance-weighted feature-wise KNN imputation
+#' @noRd
+impute_knn_scaled <- function(mat, k = 10L) {
+    if (!is.numeric(k) || length(k) != 1L || is.na(k) || k < 1) {
+        stop("`knn_k` must be a single positive integer.")
+    }
+    k <- as.integer(k)
+
+    all_na_cols <- apply(mat, 2L, function(col) all(is.na(col)))
+    if (any(all_na_cols)) {
+        col_names <- colnames(mat)
+        if (is.null(col_names)) col_names <- as.character(seq_len(ncol(mat)))
+        stop(
+            "KNN imputation failed: column(s) entirely missing: ",
+            paste(col_names[all_na_cols], collapse = ", ")
+        )
+    }
+
+    p <- ncol(mat)
+    na_mask <- is.na(mat)
+    if (!any(na_mask)) {
+        return(mat)
+    }
+
+    mu <- colMeans(mat, na.rm = TRUE)
+    sdv <- apply(mat, 2L, stats::sd, na.rm = TRUE)
+    const_cols <- is.na(sdv) | sdv == 0
+    sd_safe <- ifelse(const_cols, 1, sdv)
+
+    Z <- sweep(sweep(mat, 2L, mu, "-"), 2L, sd_safe, "/")
+    if (any(const_cols)) {
+        Z[, const_cols] <- 0
+    }
+
+    Z_imp <- Z
+    if (p == 1L) {
+        Z_imp[na_mask] <- 0
+    } else {
+        R <- suppressWarnings(stats::cor(Z, use = "pairwise.complete.obs"))
+        k_use <- min(k, p - 1L)
+
+        na_cols <- which(colSums(na_mask) > 0L)
+        for (j in na_cols) {
+            miss_rows <- which(na_mask[, j])
+            if (const_cols[j]) {
+                Z_imp[miss_rows, j] <- 0
+                next
+            }
+
+            rj <- R[j, ]
+            sgn <- ifelse(is.na(rj) | rj >= 0, 1, -1)
+
+            obs_j <- !na_mask[, j]
+            Z_sub <- Z[obs_j, , drop = FALSE]
+            diff_mat <- sweep(sweep(Z_sub, 2L, sgn, "*"), 1L, Z_sub[, j], "-")
+            n_pair <- colSums(!is.na(diff_mat))
+            d2 <- colMeans(diff_mat^2, na.rm = TRUE)
+            d2[n_pair < 2L | seq_len(p) == j | const_cols | !is.finite(d2)] <- Inf
+
+            for (i in miss_rows) {
+                avail <- which(!na_mask[i, ] & is.finite(d2))
+                if (length(avail) == 0L) {
+                    Z_imp[i, j] <- 0
+                } else {
+                    ord <- avail[order(d2[avail])[seq_len(min(k_use, length(avail)))]]
+                    w <- 1 / (d2[ord] + 1e-8)
+                    Z_imp[i, j] <- sum(w * (sgn[ord] * Z[i, ord])) / sum(w)
+                }
+            }
+        }
+    }
+
+    out <- sweep(sweep(Z_imp, 2L, sd_safe, "*"), 2L, mu, "+")
+    out[!na_mask] <- mat[!na_mask]
+    out
+}
