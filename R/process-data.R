@@ -52,7 +52,8 @@
 #'   \code{cols_listRandom}) for which group-specific residual variances are
 #'   modelled via \code{nlme::lme()}. Default is \code{NULL}.
 #' @param case_control A logical flag indicating whether the data are case-control and if matched samples should be handled accordingly. Default is \code{FALSE}.
-#' @param col_case_control A string specifying the column name in \code{data_meta_samples} that contains case-control matching information (e.g., \code{"Match_Caseset"}).
+#' @param col_case_control A string specifying the column name in \code{data_meta_samples} that contains matched case-control set IDs (e.g., \code{"Match_Caseset"}).
+#' @param col_case_status Optional string specifying the column name in \code{data_meta_samples} containing case/control status (e.g., \code{"case_status"} or \code{"case_ctrl"}). When provided, a matched set is retained only if it contains at least one case and at least one control (supporting 1:1, 1:2, and 1:M matching while dropping degenerate 0-case or 0-control sets). Default is \code{NULL}.
 #' @param centre_scale A logical flag indicating whether to center and scale the data. Default is \code{FALSE}.
 #'
 #' @return A list containing the processed feature data (\code{df_features}),
@@ -93,7 +94,7 @@ process_data <- function(
     outlier = FALSE,
     plate_correction = FALSE, cols_listRandom = NULL, cols_listFixedToKeep = NULL, cols_listFixedToRemove = NULL, col_HeteroSked = NULL,
     centre_scale = FALSE,
-    case_control = FALSE, col_case_control = NULL) {
+    case_control = FALSE, col_case_control = NULL, col_case_status = NULL) {
   # df and VAR checks ====
   ## Check if specified columns exist in the data frames
   OmicsProcessing::data_check(
@@ -204,16 +205,21 @@ process_data <- function(
   if (case_control) {
     id <- c(id_samples_exclude, id_samples_outlier)
     df_meta_samples <- df_meta_samples %>%
-      dplyr::filter(!(!!rlang::sym(col_samples) %in% id))
+      dplyr::filter(
+        !(!!rlang::sym(col_samples) %in% id),
+        !!rlang::sym(col_samples) %in% rownames(df)
+      )
 
     list_casecontrol <- OmicsProcessing::filter_case_control(
       df = df,
       df_meta_samples = df_meta_samples,
       col_case_control = col_case_control,
-      col_samples = col_samples
+      col_samples = col_samples,
+      col_case_status = col_case_status
     )
 
     df <- list_casecontrol$df
+    df_meta_samples <- list_casecontrol$df_meta_samples
     id_samples_casecontrol <- list_casecontrol$id_samples_casecontrol
   } else {
     id_samples_casecontrol <- NULL
@@ -1202,61 +1208,108 @@ outlier_pca_lof <- function(
   ))
 }
 
-#' Filter Samples Based on Case Control Criteria
+#' Filter Samples Based on Case-Control Matched-Set Validity
 #'
-#' This function filters the samples in the provided data frame based on case control criteria.
-#' It excludes individuals without a matched caseset and those matched casesets with
-#' more than two individuals. It also provides information on excluded samples.
+#' Filters samples in \code{df} and \code{df_meta_samples} to retain only valid
+#' matched case-control sets among samples present in \code{df}. Rows with
+#' \code{NA} in \code{col_case_control} are always excluded (never grouped into
+#' a matched set).
+#'
+#' When \code{col_case_status} is supplied (recommended), a matched set is
+#' retained if and only if it contains at least two distinct non-\code{NA}
+#' status values (i.e., at least one case and at least one control), supporting
+#' 1:1, 1:2, and general 1:M matched designs while dropping degenerate sets such
+#' as 0-case/2-control sets left behind after outlier exclusion. When
+#' \code{col_case_status} is \code{NULL}, sets with fewer than 2 samples are
+#' dropped and sets of size \code{>= 2} are retained with a warning.
 #'
 #' @param df A data frame containing feature data where rows represent samples and columns represent features.
-#' @param df_meta_samples A data frame containing sample metadata with at least the column specified by `col_case_control`.
-#' @param col_case_control A string specifying the column name in `df_meta_samples` that indicates case control groups.
-#' @param col_samples A string specifying the column name in `df_meta_samples` to use for sample filtering (e.g., ID column).
+#' @param df_meta_samples A data frame containing sample metadata with at least the columns specified by \code{col_case_control} and \code{col_samples}.
+#' @param col_case_control A string specifying the column name in \code{df_meta_samples} that contains matched case-control set IDs.
+#' @param col_samples A string specifying the column name in \code{df_meta_samples} containing sample IDs matching \code{rownames(df)}.
+#' @param col_case_status Optional string specifying the column name in \code{df_meta_samples} containing case/control status (e.g., \code{1}/\code{0} or \code{"case"}/\code{"control"}). Default is \code{NULL}.
 #'
 #' @return A list containing:
-#'   - `filtered_df`: The filtered feature data frame.
-#'   - `filtered_samples`: The filtered sample data frame.
-#'   - `excluded_ids`: A vector of IDs of excluded samples.
+#' \describe{
+#'   \item{df}{The filtered feature data frame (preserving rownames and 1-column data frame structure).}
+#'   \item{df_meta_samples}{The filtered sample metadata data frame.}
+#'   \item{id_samples_casecontrol}{Character vector of sample IDs excluded due to invalid or incomplete matched sets.}
+#' }
 #' @export
 filter_case_control <- function(
     df,
     df_meta_samples,
     col_case_control,
-    col_samples) {
+    col_samples,
+    col_case_status = NULL) {
   cat("# Filter for case control status \n")
 
-  # Check if col_case_control is provided and exists in df_meta_samples
-  if (is.null(col_case_control)) {
-    stop("* The 'col_case_control' parameter must be provided when 'case_control' is TRUE.")
+  if (is.null(col_case_control) || !is.character(col_case_control) || length(col_case_control) != 1L) {
+    stop("* The 'col_case_control' parameter must be provided as a single column name when 'case_control' is TRUE.")
   }
   if (!col_case_control %in% colnames(df_meta_samples)) {
     stop("* The specified 'col_case_control' does not exist in 'df_meta_samples'.")
   }
+  if (is.null(col_samples) || !col_samples %in% colnames(df_meta_samples)) {
+    stop("* The specified 'col_samples' does not exist in 'df_meta_samples'.")
+  }
+  if (!is.null(col_case_status)) {
+    if (!is.character(col_case_status) || length(col_case_status) != 1L || !col_case_status %in% colnames(df_meta_samples)) {
+      stop("* The specified 'col_case_status' does not exist in 'df_meta_samples'.")
+    }
+  }
 
+  # Restrict metadata to samples actually present in df before checking matched sets
+  meta_present <- df_meta_samples[df_meta_samples[[col_samples]] %in% rownames(df), , drop = FALSE]
 
-  # identify IDs with a single match
-  id_exclusion_matchcaseset <- df_meta_samples %>%
-    dplyr::group_by(!!rlang::sym(col_case_control)) %>%
-    dplyr::count() %>%
-    dplyr::filter(n != 2) %>%
-    dplyr::pull(!!rlang::sym(col_case_control))
+  match_vals <- meta_present[[col_case_control]]
+  has_valid_match_id <- !is.na(match_vals)
 
-  id_exclusion_matchcaseset <- df_meta_samples %>%
-    dplyr::filter(!!rlang::sym(col_case_control) %in% id_exclusion_matchcaseset) %>%
-    dplyr::pull(col_samples)
+  if (!is.null(col_case_status)) {
+    status_vals <- meta_present[[col_case_status]]
+    eligible <- has_valid_match_id & !is.na(status_vals)
+    meta_elig <- meta_present[eligible, , drop = FALSE]
 
-  cat("## Excluded", length(id_exclusion_matchcaseset), "samples due to already excluded matched caseset \n")
+    if (nrow(meta_elig) > 0L) {
+      valid_sets <- meta_elig %>%
+        dplyr::group_by(!!rlang::sym(col_case_control)) %>%
+        dplyr::summarise(
+          n_status = dplyr::n_distinct(!!rlang::sym(col_case_status)),
+          .groups = "drop"
+        ) %>%
+        dplyr::filter(.data$n_status >= 2L) %>%
+        dplyr::pull(!!rlang::sym(col_case_control))
+      keep_mask <- eligible & (match_vals %in% valid_sets)
+    } else {
+      keep_mask <- rep(FALSE, nrow(meta_present))
+    }
+  } else {
+    warning(
+      "Without `col_case_status`, `filter_case_control()` drops NA matched sets and singletons (n < 2) ",
+      "while retaining all sets with n >= 2. Supply `col_case_status` to also exclude degenerate sets ",
+      "lacking at least one case and one control (e.g., 0-case/2-control sets).",
+      call. = FALSE
+    )
+    meta_elig <- meta_present[has_valid_match_id, , drop = FALSE]
+    if (nrow(meta_elig) > 0L) {
+      valid_sets <- meta_elig %>%
+        dplyr::group_by(!!rlang::sym(col_case_control)) %>%
+        dplyr::summarise(n_members = dplyr::n(), .groups = "drop") %>%
+        dplyr::filter(.data$n_members >= 2L) %>%
+        dplyr::pull(!!rlang::sym(col_case_control))
+      keep_mask <- has_valid_match_id & (match_vals %in% valid_sets)
+    } else {
+      keep_mask <- rep(FALSE, nrow(meta_present))
+    }
+  }
 
-  # filter df
-  df <- df %>%
-    dplyr::filter(!rownames(df) %in% id_exclusion_matchcaseset)
+  id_keep <- meta_present[[col_samples]][keep_mask]
+  id_exclusion_matchcaseset <- meta_present[[col_samples]][!keep_mask]
 
-  # filter df_meta_samples
-  df_meta_samples <- df_meta_samples %>%
-    dplyr::filter(!(!!rlang::sym(col_samples) %in% id_exclusion_matchcaseset))
+  cat("## Excluded", length(id_exclusion_matchcaseset), "samples due to already excluded or invalid matched caseset \n")
 
-  ## Filter feature data
-  df <- df[rownames(df) %in% df_meta_samples[[col_samples]], ]
+  df_meta_samples <- meta_present[keep_mask, , drop = FALSE]
+  df <- df[rownames(df) %in% id_keep, , drop = FALSE]
 
   return(list(df = df, df_meta_samples = df_meta_samples, id_samples_casecontrol = id_exclusion_matchcaseset))
 }

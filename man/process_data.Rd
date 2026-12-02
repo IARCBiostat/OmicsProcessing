@@ -30,7 +30,8 @@ process_data(
   col_HeteroSked = NULL,
   centre_scale = FALSE,
   case_control = FALSE,
-  col_case_control = NULL
+  col_case_control = NULL,
+  col_case_status = NULL
 )
 }
 \arguments{
@@ -107,7 +108,9 @@ modelled via \code{nlme::lme()}. Default is \code{NULL}.}
 
 \item{case_control}{A logical flag indicating whether the data are case-control and if matched samples should be handled accordingly. Default is \code{FALSE}.}
 
-\item{col_case_control}{A string specifying the column name in \code{data_meta_samples} that contains case-control matching information (e.g., \code{"Match_Caseset"}).}
+\item{col_case_control}{A string specifying the column name in \code{data_meta_samples} that contains matched case-control set IDs (e.g., \code{"Match_Caseset"}).}
+
+\item{col_case_status}{Optional string specifying the column name in \code{data_meta_samples} containing case/control status (e.g., \code{"case_status"} or \code{"case_ctrl"}). When provided, a matched set is retained only if it contains at least one case and at least one control (supporting 1:1, 1:2, and 1:M matching while dropping degenerate 0-case or 0-control sets). Default is \code{NULL}.}
 }
 \value{
 A list containing the processed feature data (\code{df_features}),

@@ -351,7 +351,8 @@ metab_processed <- process_data(
   transformation_method = "InvRank",
   outlier = TRUE,
   case_control = TRUE,
-  col_case_control = "case_control_match"
+  col_case_control = "case_control_match",
+  col_case_status = "case_status"
 )
 
 metab_processed$id_exclusions
