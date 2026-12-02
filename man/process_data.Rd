@@ -44,11 +44,11 @@ process_data(
 
 \item{col_features}{A string specifying the column name in \code{data_meta_features} that contains feature IDs, which should match the column names of \code{data} (e.g., \code{"UNIPROT"}).}
 
-\item{save}{A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}/.}
+\item{save}{A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}.}
 
-\item{path_out}{A string specifying the output directory where the processed data will be saved.}
+\item{path_out}{A string specifying the output directory where the processed data will be saved (created if it does not exist).}
 
-\item{path_outliers}{A string specifying the output directory where outlier information will be saved.}
+\item{path_outliers}{A string specifying the output directory where outlier plots and exclusion info will be saved (defaults to \code{path_out} when \code{NULL}).}
 
 \item{exclusion_extreme_feature}{A logical flag indicating whether to exclude features with extreme missingness. Default is \code{FALSE}.}
 
