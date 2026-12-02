@@ -27,7 +27,6 @@ Imports:
   doParallel, 
   foreach,
   ggplot2, 
-  impute, 
   imputeLCMD, 
   missForest,
   missMethods, 
@@ -46,7 +45,6 @@ Imports:
   stats,
   utils
 Remotes:
-  bioc::impute,
   bioc::pcaMethods,
   privefl/bigutilsr
 Depends:

@@ -10,6 +10,7 @@ impute_data(
   imputation_method = "mean",
   col_features = NULL,
   col_LOD = NULL,
+  knn_k = 10L,
   lcmd_log_transform = c("auto", "always", "never")
 )
 }
@@ -24,6 +25,12 @@ impute_data(
 \item{col_features}{(Optional) Character name of the column in \code{df_meta_features} containing feature names, required for "LOD" imputation.}
 
 \item{col_LOD}{(Optional) Character name of the column in \code{df_meta_features} containing the limit of detection (LOD) values, required for "LOD" imputation.}
+
+\item{knn_k}{Positive integer number of nearest neighboring features for
+\code{imputation_method = "KNN"} (default \code{10L}). Features are standardized
+before distance calculation, sign-aligned so positively and negatively
+correlated neighbors both contribute, inverse-distance-squared weighted,
+and back-transformed to original units.}
 
 \item{lcmd_log_transform}{Character string controlling log-space imputation for
 \code{imputation_method = "LCMD"}: \code{"auto"} (default; automatically applies
