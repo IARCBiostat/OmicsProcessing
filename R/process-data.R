@@ -279,10 +279,26 @@ process_data <- function(
   # centre and scale ====
   if (centre_scale) {
     cat("# Centre and scale \n")
-    df <- df %>%
-      dplyr::mutate(dplyr::across(dplyr::where(is.numeric), ~ scale(.))) %>%
-      dplyr::mutate(dplyr::across(dplyr::where(is.numeric), as.numeric))
-    LABEL_centre_scale <- TRUE
+    num_cols <- vapply(df, is.numeric, logical(1))
+    const_cols <- character(0)
+    for (col_nm in names(df)[num_cols]) {
+      x <- df[[col_nm]]
+      s <- stats::sd(x, na.rm = TRUE)
+      if (is.na(s) || s == 0) {
+        const_cols <- c(const_cols, col_nm)
+        df[[col_nm]] <- ifelse(is.na(x), NA_real_, 0)
+      } else {
+        df[[col_nm]] <- as.numeric(scale(x))
+      }
+    }
+    if (length(const_cols) > 0L) {
+      warning(
+        "Constant (zero-SD) feature column(s) centered to 0 without scaling: ",
+        paste(const_cols, collapse = ", "),
+        call. = FALSE
+      )
+    }
+    LABEL_centre_scale <- "TRUE"
     cat("## data centred and scaled \n")
   }
 
@@ -324,7 +340,7 @@ process_data <- function(
   if (save) {
     cat("# Saving to: ", path_out, "\n")
     ## save outlier figure ====
-    if (LABEL_outlier) {
+    if (isTRUE(as.logical(LABEL_outlier))) {
       cat("## saving outlier plots \n")
       if (!is.null(plot_samples_outlier)) {
         grDevices::tiff(paste0(path_outliers, "plot-outliers_", LABEL, ".tiff"), width = 1200, height = 600, units = "px")
@@ -349,7 +365,7 @@ process_data <- function(
     save(df_processed, file = paste0(path_out, "data-features_", LABEL, ".rda"))
   }
   # return ====
-  if (LABEL_outlier) {
+  if (isTRUE(as.logical(LABEL_outlier))) {
     cat("# returning a list of data, outlier plots, and exclusion IDs")
     df <- df %>%
       tibble::rownames_to_column(col_samples)
@@ -809,8 +825,8 @@ impute_data <- function(
 #'
 #' @return A list containing:
 #' \item{df}{The transformed data frame with the applied method.}
-#' \item{transformation_method}{The label of the applied transformation method.}
-#' \item{centre_scale}{A label indicating whether the data was centered and scaled (TRUE or NA).}
+#' \item{transformation_method}{Character label of the applied transformation method, or \code{"FALSE"} if skipped.}
+#' \item{centre_scale}{Character label (\code{"TRUE"} or \code{"FALSE"}) indicating whether the transformation centered and scaled the data.}
 #' If conditions are not met for the specified transformation method, the original data frame will be returned in the list.
 #' @export
 transform_data <- function(
@@ -835,9 +851,9 @@ transform_data <- function(
   }
   ## Log10 ====
   else if (transformation_method == "Log10") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* log10 not possible as negative values present. Transformation will be skipped.\n")
-      return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* log10 not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10 \n")
       fun_scale <- function(.x) scale(log10(.x)) # log-transform and scale
@@ -847,9 +863,9 @@ transform_data <- function(
   }
   ## Log10Capped ====
   else if (transformation_method == "Log10Capped") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* Log10Capped not possible as negative values present. Transformation will be skipped.\n")
-      return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* Log10Capped not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10Capped \n")
       fun_scale <- function(.x) {
@@ -863,9 +879,9 @@ transform_data <- function(
 
   ## Log10ExclExtremes ====
   else if (transformation_method == "Log10ExclExtremes") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* Log10ExclExtremes not possible as negative values present. Transformation will be skipped.\n")
-      return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* Log10ExclExtremes not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10ExclExtremes \n")
       fun_scale <- function(.x) {
