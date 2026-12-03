@@ -436,3 +436,82 @@ test_that("impute_with_half_min works across all numeric columns when cols is NU
   expect_equal(out$b, c(5, 10, 20))
   expect_equal(out$label, c("x", "y", "z"))
 })
+
+test_that("remove_outliers rejects NA entries in is_qc and invalid scale_pca", {
+  df <- data.frame(a = 1:10, b = 11:20, row.names = paste0("s", 1:10))
+  is_qc <- rep(FALSE, 10)
+  is_qc[3] <- NA
+
+  expect_error(
+    remove_outliers(df, target_cols = c("a", "b"), is_qc = is_qc),
+    "no missing values"
+  )
+  expect_error(
+    remove_outliers(df, target_cols = c("a", "b"), scale_pca = "yes"),
+    "`scale_pca` must be a single non-missing logical value"
+  )
+})
+
+test_that("remove_outliers supports impute_method = 'median' safely on negative/NPX-scale data", {
+  set.seed(404)
+  n <- 50
+  df <- data.frame(
+    npx1 = rnorm(n, mean = -3, sd = 0.8),
+    npx2 = rnorm(n, mean = -2, sd = 0.8),
+    npx3 = rnorm(n, mean = 0, sd = 0.8),
+    npx4 = rnorm(n, mean = 2, sd = 0.8),
+    row.names = sprintf("S_%02d", seq_len(n))
+  )
+  # Inject MAR NAs and a genuine outlier
+  df$npx1[c(2, 3, 4)] <- NA
+  df$npx2[c(5, 6)] <- NA
+  df[1, ] <- df[1, ] + 12
+
+  res <- expect_no_warning(
+    remove_outliers(
+      df,
+      target_cols = paste0("npx", 1:4),
+      impute_method = "median",
+      restore_missing_values = TRUE
+    )
+  )
+  expect_true("S_01" %in% res$excluded_ids)
+  # Original NAs restored in retained rows
+  expect_true(all(is.na(res$df_filtered[c("S_02", "S_03", "S_04"), "npx1"])))
+  expect_true(all(is.na(res$df_filtered[c("S_05", "S_06"), "npx2"])))
+})
+
+test_that("remove_outliers forwards scale_pca and handles small strata (5 <= n <= 30)", {
+  set.seed(505)
+  n <- 30
+  df <- data.frame(
+    high1 = rnorm(n, 1e7, 2e6),
+    high2 = rnorm(n, 1e7, 2e6),
+    low1 = rnorm(n, 100, 10),
+    low2 = rnorm(n, 100, 10),
+    low3 = rnorm(n, 100, 10),
+    low4 = rnorm(n, 100, 10),
+    batch = rep(c("B1", "B2"), each = 15),
+    row.names = sprintf("S_%02d", seq_len(n))
+  )
+  df[1, paste0("low", 1:4)] <- df[1, paste0("low", 1:4)] + 150
+
+  res_scaled <- expect_no_error(
+    remove_outliers(
+      df,
+      target_cols = c("high1", "high2", paste0("low", 1:4)),
+      strata = "batch",
+      scale_pca = TRUE
+    )
+  )
+  res_unscaled <- expect_no_error(
+    remove_outliers(
+      df,
+      target_cols = c("high1", "high2", paste0("low", 1:4)),
+      strata = "batch",
+      scale_pca = FALSE
+    )
+  )
+  expect_true("S_01" %in% res_scaled$excluded_ids)
+  expect_false("S_01" %in% res_unscaled$excluded_ids)
+})
