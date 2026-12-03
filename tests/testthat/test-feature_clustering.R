@@ -186,3 +186,56 @@ test_that("fit_subset freezes clustering on controls only and apply_feature_clus
         "missing required feature column"
     )
 })
+
+test_that("method = 'weighted_mean' computes SpecData intensity-weighted means on raw and log1p data with fit_subset", {
+    set.seed(515)
+    n <- 60L
+    z <- rnorm(n, 0, 0.4)
+    # Raw intensities: parent ion ~10x more abundant than 13C isotope, co-eluting at RT 2.00 / 2.01
+    raw_parent <- exp(10 + z)
+    raw_iso <- exp(7.7 + z + rnorm(n, 0, 0.02))
+    raw_other <- exp(8.5 + rnorm(n, 0, 0.5))
+
+    df_log <- data.frame(
+        case_status = rep(c(0L, 1L), each = 30L),
+        `200.1@2.00` = log1p(raw_parent),
+        `201.1@2.01` = log1p(raw_iso),
+        `350.5@5.00` = log1p(raw_other),
+        check.names = FALSE
+    )
+
+    res_wm <- cluster_features_by_retention_time(
+        df = df_log,
+        target_cols = "@",
+        rt_height = 0.07,
+        method = "weighted_mean",
+        corr_thresh = 0.75,
+        is_log = TRUE,
+        fit_subset = (df_log$case_status == 0L)
+    )
+
+    expect_setequal(names(res_wm$clustered_df), c("case_status", "SpecFeat@1", "350.5@5.00"))
+    expect_equal(res_wm$representatives_map$`SpecFeat@1`, c("200.1@2.00", "201.1@2.01"))
+
+    # Weights derived on controls via expm1 give ~90% weight to 10x stronger parent ion
+    comp1 <- res_wm$cluster_model$components[[1L]]
+    expect_equal(sum(comp1$weights), 1, tolerance = 1e-12)
+    expect_gt(comp1$weights[1], 0.85)
+    # Output stays directly on log1p scale between parent and isotope
+    expect_true(all(res_wm$clustered_df$`SpecFeat@1` >= pmin(df_log$`200.1@2.00`, df_log$`201.1@2.01`) - 1e-8))
+    expect_true(all(res_wm$clustered_df$`SpecFeat@1` <= pmax(df_log$`200.1@2.00`, df_log$`201.1@2.01`) + 1e-8))
+
+    # Explicit feature_weights overrides is_log and projects cleanly via apply_feature_clusters()
+    fw <- c(`200.1@2.00` = 3, `201.1@2.01` = 1, `350.5@5.00` = 1)
+    res_fw <- cluster_features_by_retention_time(
+        df = df_log,
+        target_cols = "@",
+        rt_height = 0.07,
+        method = "weighted_mean",
+        corr_thresh = 0.75,
+        feature_weights = fw
+    )
+    expected_spec <- 0.75 * df_log$`200.1@2.00` + 0.25 * df_log$`201.1@2.01`
+    expect_equal(res_fw$clustered_df$`SpecFeat@1`, expected_spec, tolerance = 1e-12)
+    expect_equal(apply_feature_clusters(df_log, res_fw$cluster_model), res_fw$clustered_df)
+})
