@@ -19,6 +19,15 @@ This function imputes missing values in numeric columns by replacing each \code{
 with half the minimum non-missing value of that column. You can restrict imputation
 to a subset of columns using the \code{cols} argument.
 }
+\details{
+Half-minimum imputation assumes \strong{strictly positive} raw-scale measurements
+with left-censored missingness (below the limit of detection). When any
+selected numeric column contains values \code{<= 0} (for example log-transformed
+intensities, z-scores, or Olink NPX values), \code{0.5 * min} places imputed values
+\emph{above} the observed minimum (\code{0.5 * (-4) = -2}), so a warning is emitted
+advising median or model-based imputation instead. Entirely missing columns
+are left as \code{NA} with a warning rather than filled with \code{Inf}.
+}
 \examples{
 \dontrun{
 impute_with_half_min(df) # Impute all numeric columns

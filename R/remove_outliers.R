@@ -352,6 +352,15 @@ impute_with_median <- function(df, cols = NULL) {
 #' with half the minimum non-missing value of that column. You can restrict imputation
 #' to a subset of columns using the `cols` argument.
 #'
+#' @details
+#' Half-minimum imputation assumes **strictly positive** raw-scale measurements
+#' with left-censored missingness (below the limit of detection). When any
+#' selected numeric column contains values `<= 0` (for example log-transformed
+#' intensities, z-scores, or Olink NPX values), `0.5 * min` places imputed values
+#' *above* the observed minimum (`0.5 * (-4) = -2`), so a warning is emitted
+#' advising median or model-based imputation instead. Entirely missing columns
+#' are left as `NA` with a warning rather than filled with `Inf`.
+#'
 #' @param df A data frame containing numeric columns to impute.
 #' @param cols Optional. A character vector of column names to impute. If `NULL`, all numeric columns are imputed.
 #'
@@ -364,12 +373,74 @@ impute_with_median <- function(df, cols = NULL) {
 #' impute_with_half_min(df, cols = c("a", "b")) # Impute only columns a and b
 #' }
 impute_with_half_min <- function(df, cols = NULL) {
+    target_names <- if (!is.null(cols)) {
+        missing_cols <- setdiff(cols, colnames(df))
+        if (length(missing_cols) > 0L) {
+            stop(
+                "Column(s) not found in `df`: ",
+                paste(missing_cols, collapse = ", "),
+                call. = FALSE
+            )
+        }
+        cols
+    } else {
+        names(df)[vapply(df, is.numeric, logical(1))]
+    }
+
+    if (length(target_names) > 0L) {
+        all_na_cols <- vapply(
+            target_names,
+            function(nm) all(is.na(df[[nm]])),
+            logical(1)
+        )
+        if (any(all_na_cols)) {
+            warning(
+                "`impute_with_half_min()` skipped entirely missing column(s): ",
+                paste(target_names[all_na_cols], collapse = ", "),
+                ".",
+                call. = FALSE
+            )
+        }
+
+        nonpos_cols <- vapply(
+            target_names[!all_na_cols],
+            function(nm) {
+                vals <- df[[nm]]
+                is.numeric(vals) && min(vals, na.rm = TRUE) <= 0
+            },
+            logical(1)
+        )
+        if (any(nonpos_cols)) {
+            bad_names <- names(nonpos_cols)[nonpos_cols]
+            preview <- if (length(bad_names) > 5L) {
+                paste0(paste(bad_names[1:5], collapse = ", "), ", ... (", length(bad_names), " total)")
+            } else {
+                paste(bad_names, collapse = ", ")
+            }
+            warning(
+                "`impute_with_half_min()` encountered non-positive values (<= 0) in column(s): ",
+                preview,
+                ". Half-minimum imputation is intended for strictly positive raw-scale data; ",
+                "on negative or log/NPX-scale features `0.5 * min` places imputed values above ",
+                "the minimum. Consider `impute_method = \"median\"` instead.",
+                call. = FALSE
+            )
+        }
+    }
+
+    impute_col <- function(x) {
+        if (all(is.na(x))) {
+            return(x)
+        }
+        ifelse(is.na(x), 0.5 * min(x, na.rm = TRUE), x)
+    }
+
     if (!is.null(cols)) {
         df <- df %>%
             dplyr::mutate(
                 dplyr::across(
-                    all_of(cols),
-                    ~ ifelse(is.na(.x), 0.5 * min(.x, na.rm = TRUE), .x)
+                    dplyr::all_of(cols),
+                    impute_col
                 )
             )
     } else {
@@ -377,7 +448,7 @@ impute_with_half_min <- function(df, cols = NULL) {
             dplyr::mutate(
                 dplyr::across(
                     tidyselect::where(is.numeric),
-                    ~ ifelse(is.na(.x), 0.5 * min(.x, na.rm = TRUE), .x)
+                    impute_col
                 )
             )
     }
