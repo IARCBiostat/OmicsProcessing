@@ -194,3 +194,73 @@ test_that("normalise_SERRF validates feature count and num_screen_SERRF", {
     "positive integer"
   )
 })
+
+test_that("normalise_SERRF is invariant to column order, deterministic across num_threads, and preserves caller RNG", {
+  set.seed(821)
+  n_tot <- 80
+  p_s <- 15
+  is_qc <- rep(c(TRUE, FALSE, FALSE, FALSE), length.out = n_tot)
+  serrf_mat <- matrix(stats::rlnorm(n_tot * p_s, meanlog = 8, sdlog = 0.5), n_tot, p_s)
+  colnames(serrf_mat) <- paste0("f", seq_len(p_s))
+  serrf_df <- as.data.frame(serrf_mat)
+
+  set.seed(777)
+  expected_u <- stats::runif(1)
+
+  set.seed(777)
+  invisible(capture.output(
+    r_fwd <- normalise_SERRF(serrf_df, target_cols = colnames(serrf_df), is_qc = is_qc, seed = 821, num_threads = 1L)
+  ))
+  after_u <- stats::runif(1)
+  expect_identical(after_u, expected_u)
+
+  invisible(capture.output(
+    r_rev <- normalise_SERRF(
+      serrf_df[, rev(colnames(serrf_df))],
+      target_cols = rev(colnames(serrf_df)),
+      is_qc = is_qc,
+      seed = 821,
+      num_threads = 1L
+    )
+  ))
+  expect_identical(r_fwd, r_rev[, colnames(r_fwd)])
+
+  invisible(capture.output(
+    r_t2 <- normalise_SERRF(serrf_df, target_cols = colnames(serrf_df), is_qc = is_qc, seed = 821, num_threads = 2L)
+  ))
+  expect_identical(r_fwd, r_t2)
+
+  # Prepending an unrelated feature that is not selected as a predictor must not alter f1 via RNG drift
+  df_extra <- cbind(extra_const = rep(1, n_tot), serrf_df)
+  invisible(capture.output(
+    r_extra <- normalise_SERRF(df_extra, target_cols = colnames(df_extra), is_qc = is_qc, seed = 821, num_threads = 1L)
+  ))
+  expect_identical(r_fwd$f1, r_extra$f1)
+})
+
+test_that("normalise_SERRF validates is_qc, strata_col NAs, num_threads, and avoids Inf on negative inputs", {
+  set.seed(42)
+  df_base <- data.frame(
+    F1 = -abs(stats::rnorm(12, 10, 2)),
+    F2 = stats::rnorm(12, 10, 2),
+    F3 = stats::rnorm(12, 10, 2),
+    batch = factor(rep(c("A", "B"), each = 6))
+  )
+  is_qc <- rep(c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE), 2)
+
+  # All-negative feature produces no Inf and no min(numeric(0)) warnings
+  expect_no_warning(
+    invisible(capture.output(
+      res_neg <- normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch", num_screen_SERRF = 2, seed = 1)
+    ))
+  )
+  expect_false(any(is.infinite(res_neg$F1)))
+  expect_false(anyNA(res_neg$F1))
+
+  expect_error(normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = NULL, strata_col = "batch"), "is_qc")
+  expect_error(normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch", num_threads = 0), "num_threads")
+
+  df_na_batch <- df_base
+  df_na_batch$batch[1] <- NA
+  expect_error(normalise_SERRF(df_na_batch, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch"), "NA values")
+})

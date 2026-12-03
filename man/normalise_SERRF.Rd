@@ -10,7 +10,8 @@ normalise_SERRF(
   is_qc = NULL,
   strata_col = NULL,
   num_screen_SERRF = 10,
-  seed = 0
+  seed = 0,
+  num_threads = 1L
 )
 }
 \arguments{
@@ -18,21 +19,30 @@ normalise_SERRF(
 
 \item{target_cols}{Feature columns to normalize (character vector or selector passed to \code{resolve_target_cols}). At least 2 features are required.}
 
-\item{is_qc}{Logical vector indicating which rows are QC samples. Must be the same length as the number of rows in \code{df}.}
+\item{is_qc}{Logical vector indicating which rows are QC samples. Must be the same length as the number of rows in \code{df} with no \code{NA} values.}
 
 \item{strata_col}{Name of the column containing batch/strata IDs. If \code{NULL}, a dummy
 single-level strata is created so all samples are treated as one batch. When
-provided, the column must exist in \code{df} with no NA values.}
+provided, the column must exist in \code{df} with no \code{NA} values.}
 
 \item{num_screen_SERRF}{Number of correlated features to use in model fitting. Default is 10.
 Must be a single positive integer. If it exceeds the number of available predictor
 features (\code{length(target_cols) - 1}), it is capped to that number with a warning.}
 
-\item{seed}{Set a random number generator seed, default 0.}
+\item{seed}{Random number generator seed used to derive independent per-feature/batch seeds, default \code{0}. Set to \code{NULL} to avoid fixed seeding.}
+
+\item{num_threads}{Positive integer number of CPU threads passed to \code{ranger::ranger()} and \code{predict()}. Default is \code{1L} to prevent oversubscription on shared HPC/SLURM systems.}
 }
 \value{
 A normalized data frame.
 }
 \description{
 Applies the SERRF normalization method to remove unwanted variation (Fan 2019, Anal Chem).
+}
+\details{
+Reproducibility is decoupled from column ordering and thread count by deriving
+an independent deterministic seed per \code{(feature, batch)} pair from
+\code{seed} (while preserving the caller's global \code{.Random.seed}),
+sorting selected predictors canonically, and passing \code{num.threads}
+explicitly to both \code{ranger::ranger()} and \code{stats::predict()}.
 }
