@@ -84,6 +84,10 @@ serrf_derive_seed <- function(base_seed, ...) {
 #'   When `> 0`, candidate predictors whose retention time falls within
 #'   `+/- exclude_rt_window` of the target feature are excluded from SERRF
 #'   predictor screening.
+#' @param return_diagnostics Logical scalar (default `FALSE`). When `TRUE`,
+#'   also runs [evaluate_serrf_cvrsd()] (5-fold 80/20 Monte Carlo held-out QC
+#'   cross-validation and study D-ratio) and returns a list with elements
+#'   `df_normalised` and `diagnostics` instead of only the normalised data frame.
 #'
 #' @references
 #' Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
@@ -92,7 +96,11 @@ serrf_derive_seed <- function(base_seed, ...) {
 #' Untargeted Lipidomics Data. \emph{Analytical Chemistry}, 91(5), 3590--3596.
 #' \url{https://doi.org/10.1021/acs.analchem.8b05592}
 #'
-#' @return A normalized data frame.
+#' @seealso \code{\link{evaluate_serrf_cvrsd}}
+#'
+#' @return A normalized data frame when `return_diagnostics = FALSE` (default),
+#'   or a list with `df_normalised` and `diagnostics` (output of
+#'   [evaluate_serrf_cvrsd()]) when `return_diagnostics = TRUE`.
 #' @export
 normalise_SERRF <- function(df,
                             target_cols = NULL,
@@ -104,8 +112,12 @@ normalise_SERRF <- function(df,
                             scale_mode = c("multiplicative", "additive"),
                             feature_group = NULL,
                             feature_rt = NULL,
-                            exclude_rt_window = 0) {
+                            exclude_rt_window = 0,
+                            return_diagnostics = FALSE) {
     scale_mode <- match.arg(scale_mode)
+    if (!is.logical(return_diagnostics) || length(return_diagnostics) != 1L || is.na(return_diagnostics)) {
+        stop("`return_diagnostics` must be a single non-missing logical value (TRUE or FALSE).")
+    }
 
     # Preserve caller global RNG state
     has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
@@ -133,6 +145,8 @@ normalise_SERRF <- function(df,
         stop("`is_qc` must be a non-NULL logical vector of length `nrow(df)` with no NA values.")
     }
 
+    # Record original strata_col before potential temp-column aliasing for diagnostics
+    orig_strata_col <- if (missing(strata_col) || is.null(strata_col) || !nzchar(strata_col)) NULL else strata_col
     temp_strata_cols <- character(0)
 
     if (missing(strata_col) || is.null(strata_col) || !nzchar(strata_col)) {
@@ -512,5 +526,294 @@ normalise_SERRF <- function(df,
     drop_cols <- c("__is_qc", temp_strata_cols)
     df_normalised <- df_normalised[, !(names(df_normalised) %in% drop_cols), drop = FALSE]
 
+    if (isTRUE(return_diagnostics)) {
+        df_orig_clean <- df[, !(names(df) %in% drop_cols), drop = FALSE]
+        diagnostics <- evaluate_serrf_cvrsd(
+            df = df_orig_clean,
+            target_cols = target_cols,
+            is_qc = is_qc,
+            strata_col = orig_strata_col,
+            num_screen_SERRF = num_screen_SERRF,
+            scale_mode = scale_mode,
+            feature_group = feature_group,
+            feature_rt = feature_rt,
+            exclude_rt_window = exclude_rt_window,
+            seed = seed,
+            num_threads = num_threads
+        )
+        return(list(
+            df_normalised = df_normalised,
+            diagnostics = diagnostics
+        ))
+    }
+
     return(df_normalised)
+}
+
+#' Evaluate SERRF Normalisation with Held-Out QC Cross-Validation (cvRSD & D-ratio)
+#'
+#' Performs Monte Carlo cross-validation on pooled QC samples (default 5 folds,
+#' 80% training QCs / 20% held-out validation QCs per stratum) to evaluate
+#' out-of-sample SERRF normalisation quality without in-sample RF optimism
+#' (Fan et al., 2019; Broadhurst et al., 2018).
+#'
+#' In each fold, held-out QC injections are treated as non-QC targets
+#' (`is_qc = FALSE`) during [normalise_SERRF()] fitting so the random forest
+#' never sees them during training. Held-out QC dispersion (`cv_qc_rsd`, robust
+#' `cv_qc_mad_rsd`, `cv_qc_sd`) and study-relative dispersion ratio
+#' (`cv_d_ratio = SD_QC / SD_sample`) are compared against raw unnormalised
+#' baselines.
+#'
+#' @param df A data frame or tibble.
+#' @param target_cols Feature columns to evaluate (resolved via [resolve_target_cols()]).
+#' @param is_qc Logical vector indicating QC rows (length `nrow(df)`, no `NA`s).
+#'   Each stratum must contain at least 3 QC rows so at least 2 training QCs and
+#'   1 held-out validation QC exist in every fold.
+#' @param strata_col Optional column name in `df` containing batch/strata IDs.
+#' @param num_screen_SERRF Number of correlated predictor features passed to [normalise_SERRF()].
+#' @param scale_mode `"multiplicative"` (default) or `"additive"`, passed to [normalise_SERRF()].
+#' @param feature_group Optional compound/cluster group vector passed to [normalise_SERRF()].
+#' @param feature_rt Optional retention time vector passed to [normalise_SERRF()].
+#' @param exclude_rt_window Non-negative retention time exclusion window passed to [normalise_SERRF()].
+#' @param n_folds Positive integer number of Monte Carlo CV splits (default `5L`).
+#' @param qc_train_frac Numeric fraction in `(0, 1)` of QC rows per stratum used
+#'   for training in each fold (default `0.8`, i.e. 80%/20% split).
+#' @param seed Random seed for deterministic fold splits and SERRF fitting (default `0`).
+#'   Caller `.Random.seed` is preserved.
+#' @param num_threads Positive integer number of threads passed to [normalise_SERRF()] (default `1L`).
+#'
+#' @return A list with two data frames:
+#' \describe{
+#'   \item{per_feature}{Data frame with one row per feature and columns:
+#'     `feature`, `raw_qc_rsd`, `cv_qc_rsd`, `raw_qc_mad_rsd`, `cv_qc_mad_rsd`,
+#'     `raw_qc_sd`, `cv_qc_sd`, `raw_d_ratio`, `cv_d_ratio`.}
+#'   \item{summary}{One-row data frame summarising cohort medians across all
+#'     evaluated features (`median_raw_qc_rsd`, `median_cv_qc_rsd`,
+#'     `median_raw_qc_sd`, `median_cv_qc_sd`, `median_raw_d_ratio`,
+#'     `median_cv_d_ratio`, `n_folds`, `qc_train_frac`, `scale_mode`).}
+#' }
+#'
+#' @references
+#' Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
+#' R., Irvin, M. R., Arnett, D. K., Barupal, D. K., & Fiehn, O. (2019).
+#' Systematic Error Removal Using Random Forest for Normalizing Large-Scale
+#' Untargeted Lipidomics Data. \emph{Analytical Chemistry}, 91(5), 3590--3596.
+#' \url{https://doi.org/10.1021/acs.analchem.8b05592}
+#'
+#' Broadhurst, D., Goodacre, R., Reinke, S. N., Kuligowski, J., Wilson, I. D.,
+#' Lewis, M. R., & Dunn, W. B. (2018). Guidelines and considerations for the use
+#' of system suitability and quality control samples in mass spectrometry assays
+#' applied in untargeted clinical metabolomic studies. \emph{Metabolomics},
+#' 14(6), 72. \url{https://doi.org/10.1007/s11306-018-1367-3}
+#'
+#' @seealso \code{\link{normalise_SERRF}}
+#' @export
+evaluate_serrf_cvrsd <- function(df,
+                                 target_cols = NULL,
+                                 is_qc = NULL,
+                                 strata_col = NULL,
+                                 num_screen_SERRF = 10,
+                                 scale_mode = c("multiplicative", "additive"),
+                                 feature_group = NULL,
+                                 feature_rt = NULL,
+                                 exclude_rt_window = 0,
+                                 n_folds = 5L,
+                                 qc_train_frac = 0.8,
+                                 seed = 0,
+                                 num_threads = 1L) {
+    scale_mode <- match.arg(scale_mode)
+
+    # Preserve caller global RNG state
+    has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    if (has_seed) {
+        old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
+    }
+    on.exit({
+        if (has_seed) {
+            assign(".Random.seed", old_seed, envir = .GlobalEnv)
+        } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+            rm(".Random.seed", envir = .GlobalEnv)
+        }
+    }, add = TRUE)
+
+    if (!is.numeric(n_folds) || length(n_folds) != 1L || is.na(n_folds) || !is.finite(n_folds) || n_folds < 1) {
+        stop("`n_folds` must be a single positive integer.")
+    }
+    n_folds <- as.integer(n_folds)
+
+    if (!is.numeric(qc_train_frac) || length(qc_train_frac) != 1L || is.na(qc_train_frac) ||
+        !is.finite(qc_train_frac) || qc_train_frac <= 0 || qc_train_frac >= 1) {
+        stop("`qc_train_frac` must be a single numeric value strictly between 0 and 1.")
+    }
+    if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L || is.na(seed) || !is.finite(seed))) {
+        stop("`seed` must be NULL or a single finite numeric value.")
+    }
+    if (is.null(is_qc) || !is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
+        stop("`is_qc` must be a non-NULL logical vector of length `nrow(df)` with no NA values.")
+    }
+
+    target_cols <- resolve_target_cols(df, target_cols)
+
+    if (is.null(strata_col) || !nzchar(strata_col)) {
+        strata_vec <- factor(rep("all_samples", nrow(df)))
+    } else {
+        if (!is.character(strata_col) || length(strata_col) != 1L || is.na(strata_col) || !strata_col %in% colnames(df)) {
+            stop("`strata_col` must be NULL or a single column name present in `df`.")
+        }
+        if (anyNA(df[[strata_col]])) {
+            stop("Column '", strata_col, "' contains NA values; `strata_col` must have no NAs.")
+        }
+        strata_vec <- as.factor(df[[strata_col]])
+    }
+
+    batch_levels <- levels(strata_vec)
+    for (b in batch_levels) {
+        bm <- strata_vec == b
+        n_qc_b <- sum(bm & is_qc)
+        n_s_b <- sum(bm & !is_qc)
+        if (n_qc_b < 3L || n_s_b < 2L) {
+            stop(
+                "`evaluate_serrf_cvrsd()` requires at least 3 QC samples and 2 non-QC samples per stratum ",
+                "(failed for stratum '", b, "': n_qc = ", n_qc_b, ", n_sample = ", n_s_b, ")."
+            )
+        }
+    }
+
+    eps <- .Machine$double.eps * 100
+    safe_rsd <- function(x) {
+        m <- mean(x, na.rm = TRUE)
+        s <- stats::sd(x, na.rm = TRUE)
+        if (!is.finite(m) || !is.finite(s) || abs(m) <= eps) NA_real_ else s / abs(m)
+    }
+    safe_mad_rsd <- function(x) {
+        med <- stats::median(x, na.rm = TRUE)
+        md <- stats::mad(x, na.rm = TRUE)
+        if (!is.finite(med) || !is.finite(md) || abs(med) <= eps) NA_real_ else md / abs(med)
+    }
+    safe_dratio <- function(x_qc, x_s) {
+        s_qc <- stats::sd(x_qc, na.rm = TRUE)
+        s_s <- stats::sd(x_s, na.rm = TRUE)
+        if (!is.finite(s_qc) || !is.finite(s_s) || s_s <= eps) NA_real_ else s_qc / s_s
+    }
+
+    n_feat <- length(target_cols)
+    fold_rsd <- matrix(NA_real_, nrow = n_folds, ncol = n_feat)
+    fold_mad_rsd <- matrix(NA_real_, nrow = n_folds, ncol = n_feat)
+    fold_sd <- matrix(NA_real_, nrow = n_folds, ncol = n_feat)
+    fold_dratio <- matrix(NA_real_, nrow = n_folds, ncol = n_feat)
+    pooled_val_qc <- vector("list", n_folds)
+    pooled_norm_s <- vector("list", n_folds)
+
+    for (f in seq_len(n_folds)) {
+        if (!is.null(seed)) {
+            set.seed(serrf_derive_seed(seed, "cv_split", as.character(f)))
+        }
+        is_qc_fold <- rep(FALSE, nrow(df))
+        val_qc_idx <- integer(0)
+
+        for (b in batch_levels) {
+            qc_b_idx <- which(strata_vec == b & is_qc)
+            n_qc_b <- length(qc_b_idx)
+            n_train <- max(2L, min(n_qc_b - 1L, as.integer(round(qc_train_frac * n_qc_b))))
+            train_sel <- sample(qc_b_idx, size = n_train, replace = FALSE)
+            val_sel <- setdiff(qc_b_idx, train_sel)
+            is_qc_fold[train_sel] <- TRUE
+            val_qc_idx <- c(val_qc_idx, val_sel)
+        }
+
+        fold_seed <- if (is.null(seed)) NULL else serrf_derive_seed(seed, "cv_fit", as.character(f))
+        utils::capture.output(
+            res_fold <- suppressWarnings(
+                normalise_SERRF(
+                    df = df,
+                    target_cols = target_cols,
+                    is_qc = is_qc_fold,
+                    strata_col = strata_col,
+                    num_screen_SERRF = num_screen_SERRF,
+                    seed = fold_seed,
+                    num_threads = num_threads,
+                    scale_mode = scale_mode,
+                    feature_group = feature_group,
+                    feature_rt = feature_rt,
+                    exclude_rt_window = exclude_rt_window,
+                    return_diagnostics = FALSE
+                )
+            )
+        )
+
+        val_mat <- as.matrix(res_fold[val_qc_idx, target_cols, drop = FALSE])
+        s_mat <- as.matrix(res_fold[!is_qc, target_cols, drop = FALSE])
+        pooled_val_qc[[f]] <- val_mat
+        pooled_norm_s[[f]] <- s_mat
+
+        if (nrow(val_mat) >= 2L) {
+            for (j in seq_len(n_feat)) {
+                fold_rsd[f, j] <- safe_rsd(val_mat[, j])
+                fold_mad_rsd[f, j] <- safe_mad_rsd(val_mat[, j])
+                fold_sd[f, j] <- stats::sd(val_mat[, j], na.rm = TRUE)
+                fold_dratio[f, j] <- safe_dratio(val_mat[, j], s_mat[, j])
+            }
+        }
+    }
+
+    raw_qc_mat <- as.matrix(df[is_qc, target_cols, drop = FALSE])
+    raw_s_mat <- as.matrix(df[!is_qc, target_cols, drop = FALSE])
+
+    raw_qc_rsd <- vapply(seq_len(n_feat), function(j) safe_rsd(raw_qc_mat[, j]), numeric(1))
+    raw_qc_mad_rsd <- vapply(seq_len(n_feat), function(j) safe_mad_rsd(raw_qc_mat[, j]), numeric(1))
+    raw_qc_sd <- vapply(seq_len(n_feat), function(j) stats::sd(raw_qc_mat[, j], na.rm = TRUE), numeric(1))
+    raw_d_ratio <- vapply(seq_len(n_feat), function(j) safe_dratio(raw_qc_mat[, j], raw_s_mat[, j]), numeric(1))
+
+    if (all(is.na(fold_sd))) {
+        # Fallback for tiny single-stratum datasets where each fold holds out only 1 QC
+        all_val <- do.call(rbind, pooled_val_qc)
+        all_s <- do.call(rbind, pooled_norm_s)
+        cv_qc_rsd <- vapply(seq_len(n_feat), function(j) safe_rsd(all_val[, j]), numeric(1))
+        cv_qc_mad_rsd <- vapply(seq_len(n_feat), function(j) safe_mad_rsd(all_val[, j]), numeric(1))
+        cv_qc_sd <- vapply(seq_len(n_feat), function(j) stats::sd(all_val[, j], na.rm = TRUE), numeric(1))
+        cv_d_ratio <- vapply(seq_len(n_feat), function(j) safe_dratio(all_val[, j], all_s[, j]), numeric(1))
+    } else {
+        col_mean_safe <- function(m) {
+            vapply(seq_len(ncol(m)), function(j) {
+                v <- m[, j]
+                if (all(is.na(v))) NA_real_ else mean(v, na.rm = TRUE)
+            }, numeric(1))
+        }
+        cv_qc_rsd <- col_mean_safe(fold_rsd)
+        cv_qc_mad_rsd <- col_mean_safe(fold_mad_rsd)
+        cv_qc_sd <- col_mean_safe(fold_sd)
+        cv_d_ratio <- col_mean_safe(fold_dratio)
+    }
+
+    per_feature <- data.frame(
+        feature = target_cols,
+        raw_qc_rsd = raw_qc_rsd,
+        cv_qc_rsd = cv_qc_rsd,
+        raw_qc_mad_rsd = raw_qc_mad_rsd,
+        cv_qc_mad_rsd = cv_qc_mad_rsd,
+        raw_qc_sd = raw_qc_sd,
+        cv_qc_sd = cv_qc_sd,
+        raw_d_ratio = raw_d_ratio,
+        cv_d_ratio = cv_d_ratio,
+        stringsAsFactors = FALSE
+    )
+
+    med_safe <- function(x) if (all(is.na(x))) NA_real_ else stats::median(x, na.rm = TRUE)
+    summary_df <- data.frame(
+        median_raw_qc_rsd = med_safe(raw_qc_rsd),
+        median_cv_qc_rsd = med_safe(cv_qc_rsd),
+        median_raw_qc_sd = med_safe(raw_qc_sd),
+        median_cv_qc_sd = med_safe(cv_qc_sd),
+        median_raw_d_ratio = med_safe(raw_d_ratio),
+        median_cv_d_ratio = med_safe(cv_d_ratio),
+        n_folds = n_folds,
+        qc_train_frac = qc_train_frac,
+        scale_mode = scale_mode,
+        stringsAsFactors = FALSE
+    )
+
+    list(
+        per_feature = per_feature,
+        summary = summary_df
+    )
 }
