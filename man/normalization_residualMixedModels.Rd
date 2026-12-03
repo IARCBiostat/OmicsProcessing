@@ -53,8 +53,9 @@ group-specific residual variances are modelled via \code{nlme::lme()}.}
 }
 \value{
 A tibble containing the sample identifier column(s) and the
-normalised feature columns in the same column order as
-\code{list$data_features}.
+normalised feature columns in the same row and column order as
+\code{list$data_features} (restricted to features present in
+\code{list$data_meta_features$Name}).
 }
 \description{
 Normalises omics feature data by fitting a per-feature linear mixed model

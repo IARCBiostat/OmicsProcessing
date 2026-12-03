@@ -44,8 +44,9 @@
 #'   group-specific residual variances are modelled via \code{nlme::lme()}.
 #'
 #' @return A tibble containing the sample identifier column(s) and the
-#'   normalised feature columns in the same column order as
-#'   \code{list$data_features}.
+#'   normalised feature columns in the same row and column order as
+#'   \code{list$data_features} (restricted to features present in
+#'   \code{list$data_meta_features$Name}).
 #'
 #' @export
 normalization_residualMixedModels <- function(list,
@@ -55,17 +56,34 @@ normalization_residualMixedModels <- function(list,
                                               listFixedToRemove = NULL,
                                               HeteroSked = NULL) {
 
+  if (is.null(listRandom) || length(listRandom) == 0L) {
+    stop("`listRandom` must specify at least one random-effect column.")
+  }
+
   # Convert list of data frames to tibble and unite identifiers ====
-  data_features <- tibble::as_tibble(list$data_features) %>%
-    tidyr::unite(IdentifierPipeline, tidyselect::all_of(identifier), sep = "", remove = FALSE) %>%
+  data_features_raw <- tibble::as_tibble(list$data_features) %>%
+    tidyr::unite(IdentifierPipeline, tidyselect::all_of(identifier), sep = "", remove = FALSE)
+  orig_order <- data_features_raw$IdentifierPipeline
+
+  data_features <- data_features_raw %>%
     dplyr::arrange(IdentifierPipeline)
   data_samples <- tibble::as_tibble(list$data_samples) %>%
     tidyr::unite(IdentifierPipeline, tidyselect::all_of(identifier), sep = "", remove = FALSE) %>%
     dplyr::arrange(IdentifierPipeline)
   data_meta_features <- tibble::as_tibble(list$data_meta_features)
 
+  if (!is.null(HeteroSked)) {
+    if (!is.character(HeteroSked) || length(HeteroSked) != 1L || !(HeteroSked %in% listRandom)) {
+      stop("`HeteroSked` must be a single column name included in `listRandom`.")
+    }
+    if (!(HeteroSked %in% colnames(data_samples))) {
+      stop("The specified `HeteroSked` column does not exist in `data_samples`.")
+    }
+  }
+
   # Check for consistency between data_features and data_samples ====
-  if (sum(data_features$IdentifierPipeline == data_samples$IdentifierPipeline) < nrow(data_features)) {
+  if (nrow(data_features) != nrow(data_samples) ||
+      !identical(data_features$IdentifierPipeline, data_samples$IdentifierPipeline)) {
     stop("col_samples should be the same in data_features and data_meta_samples")
   }
 
@@ -102,10 +120,12 @@ normalization_residualMixedModels <- function(list,
     data.context <- cbind(data.context, res)
   }
 
-  # Finalize output
+  # Finalize output (preserve input row order and keep identifier + normalised features)
   colnames(data.context) <- c(var.context, as.character(id_feature))
-  data.context <- tibble::as_tibble(data.context) %>%
-    dplyr::select(dplyr::all_of(names(list$data_features)))
+  data.context <- tibble::as_tibble(data.context)
+  matched_cols <- intersect(names(list$data_features), colnames(data.context))
+  row_idx <- match(orig_order, data.context$IdentifierPipeline)
+  data.context <- data.context[row_idx, matched_cols, drop = FALSE]
 
   return(data.context)
 }
