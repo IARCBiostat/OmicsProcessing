@@ -11,7 +11,8 @@ impute_data(
   col_features = NULL,
   col_LOD = NULL,
   knn_k = 10L,
-  lcmd_log_transform = c("auto", "always", "never")
+  lcmd_log_transform = c("auto", "always", "never"),
+  rf_n_cores = 1L
 )
 }
 \arguments{
@@ -36,6 +37,11 @@ and back-transformed to original units.}
 \code{imputation_method = "LCMD"}: \code{"auto"} (default; automatically applies
 \code{log()} / \code{exp()} for strictly positive right-skewed features or when raw
 QRILC would draw non-positive values), \code{"always"}, or \code{"never"}.}
+
+\item{rf_n_cores}{Positive integer number of CPU cores for
+\code{imputation_method = "RF"} (default \code{1L}, sequential execution via
+\code{\link{run_rf_imputation}}). Values \code{> 1L} enable variable-level
+parallelization with guaranteed \code{on.exit()} cluster cleanup.}
 }
 \value{
 A data frame (\code{df}) with imputed values.

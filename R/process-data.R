@@ -627,6 +627,10 @@ exclude_samples <- function(
 #'   `imputation_method = "LCMD"`: `"auto"` (default; automatically applies
 #'   `log()` / `exp()` for strictly positive right-skewed features or when raw
 #'   QRILC would draw non-positive values), `"always"`, or `"never"`.
+#' @param rf_n_cores Positive integer number of CPU cores for
+#'   `imputation_method = "RF"` (default `1L`, sequential execution via
+#'   [run_rf_imputation()]). Values `> 1L` enable variable-level parallelization
+#'   with guaranteed `on.exit()` cluster cleanup.
 #'
 #' @return A data frame (`df`) with imputed values.
 #'
@@ -638,7 +642,8 @@ impute_data <- function(
     col_features = NULL,
     col_LOD = NULL,
     knn_k = 10L,
-    lcmd_log_transform = c("auto", "always", "never")) {
+    lcmd_log_transform = c("auto", "always", "never"),
+    rf_n_cores = 1L) {
   # Define valid imputation methods
   valid_imputation_methods <- c("LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD")
 
@@ -672,11 +677,40 @@ impute_data <- function(
     },
     "1/5th" = {
       cat("## Imputation using 1/5th lowest detected value \n")
+      num_cols <- names(df)[vapply(df, is.numeric, logical(1))]
+      all_na_cols <- num_cols[vapply(num_cols, function(nm) all(is.na(df[[nm]])), logical(1))]
+      if (length(all_na_cols) > 0L) {
+        warning(
+          "`impute_data(imputation_method = '1/5th')` skipped entirely missing column(s): ",
+          paste(all_na_cols, collapse = ", "),
+          ".",
+          call. = FALSE
+        )
+      }
+      nonpos_cols <- setdiff(num_cols, all_na_cols)
+      nonpos_cols <- nonpos_cols[vapply(
+        nonpos_cols,
+        function(nm) min(df[[nm]], na.rm = TRUE) <= 0,
+        logical(1)
+      )]
+      if (length(nonpos_cols) > 0L) {
+        warning(
+          "`impute_data(imputation_method = '1/5th')` encountered non-positive values (<= 0) in column(s): ",
+          paste(nonpos_cols, collapse = ", "),
+          ". Consider `imputation_method = 'median'`, 'KNN', or 'LCMD' for signed or log-scale features.",
+          call. = FALSE
+        )
+      }
+      orig_rn <- rownames(df)
       df <- df %>%
-        dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), ~ ifelse(is.na(.), 1 / 5 * min(., na.rm = TRUE), .))) %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+        dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), function(x) {
+          if (all(is.na(x))) {
+            return(x)
+          }
+          ifelse(is.na(x), (1 / 5) * min(x, na.rm = TRUE), x)
+        })) %>%
+        as.data.frame(check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "KNN" = {
       cat("## Imputation using standardized distance-weighted KNN \n")
@@ -716,16 +750,22 @@ impute_data <- function(
     },
     "RF" = {
       cat("## Imputation using random forest \n")
-      cl <- parallel::makeCluster(7)
-      doParallel::registerDoParallel(cl)
-      df <- df %>%
-        as.matrix() %>%
-        missForest::missForest(parallelize = "variables", verbose = TRUE) %>%
-        .$ximp %>% # Extract the imputed data
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
-      parallel::stopCluster(cl)
+      if (!is.numeric(rf_n_cores) || length(rf_n_cores) != 1L || is.na(rf_n_cores) || rf_n_cores < 1) {
+        stop("`rf_n_cores` must be a single positive integer (>= 1).")
+      }
+      orig_rn <- rownames(df)
+      rf_n_cores_int <- as.integer(rf_n_cores)
+      rf_res <- run_rf_imputation(
+        df = df,
+        target_cols = colnames(df),
+        control_RF = list(
+          parallelize = if (rf_n_cores_int > 1L) "variables" else "no",
+          n_cores = rf_n_cores_int,
+          verbose = TRUE
+        )
+      )
+      df <- as.data.frame(rf_res$imputed, check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "LCMD" = {
       cat("## Imputation using feature-wise LCMD (QRILC with column-wise MinProb fallback) \n")
