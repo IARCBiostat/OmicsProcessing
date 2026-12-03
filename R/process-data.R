@@ -527,25 +527,32 @@ generate_labels <- function(
   ))
 }
 
-#' Exclude features with X misingness
+#' Exclude features with excessive missingness
 #'
-#' This function excludes features from a dataset (`df`) based on a specified
-#' threshold of missing data percentage in a meta data file.
+#' Excludes features (columns) from a feature data frame (`df`) whose
+#' proportion of missing values exceeds `missing_pct_feature`.
 #'
-#' @param df A data frame of feature data only
-#' @param missing_pct_feature Numeric, the threshold (between 0 and 1) for feature missing data exclusion (e.g., 0.2 for 20%).
+#' @param df A data frame of feature data only (samples in rows, features in columns).
+#' @param missing_pct_feature Numeric threshold in `[0, 1]` for feature missingness exclusion (e.g., `0.2` for 20%).
 #' @return A list containing:
-#' \item{df}{The filtered data frame with excluded features removed.}
-#' \item{excluded_features}{A vector of the names of features that were excluded.}
+#' \describe{
+#'   \item{df}{The filtered data frame with excluded features removed.}
+#'   \item{id_features_exclude}{A character vector of the names of features that were excluded.}
+#' }
 #'
 #' @export
 exclude_features <- function(
     df,
     missing_pct_feature = NULL) {
+  if (is.null(missing_pct_feature) || !is.numeric(missing_pct_feature) ||
+      length(missing_pct_feature) != 1L || is.na(missing_pct_feature) ||
+      missing_pct_feature < 0 || missing_pct_feature > 1) {
+    stop("'missing_pct_feature' must be a single numeric value in [0, 1].")
+  }
+
   # Initialize the excluded features vector
   excluded_features <- character(0)
 
-  # Check if extreme exclusion of features is enabled
   VAR_missing_pct <- missing_pct_feature
   cat(paste0("# Exclusion features: excluding features with more than ", VAR_missing_pct * 100, "% missingness \n"))
 
@@ -556,14 +563,11 @@ exclude_features <- function(
   excluded_features <- names(missing_percentages[missing_percentages > VAR_missing_pct])
 
   # Remove identified features from main data
-  df <- df %>%
-    dplyr::select(-tidyselect::all_of(excluded_features)) %>%
-    as.data.frame()
+  df <- df[, !(colnames(df) %in% excluded_features), drop = FALSE]
 
   # Report excluded features
   cat(paste0("## Exclusion features: excluded ", length(excluded_features), " feature(s) \n"))
 
-  # Filter df_meta_features if provided
   return(list(df = df, id_features_exclude = excluded_features))
 }
 
