@@ -63,32 +63,34 @@ imputed_results <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", log_transformed_df$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = list(verbose = FALSE)
 )
 
 imputed_df <- imputed_results$hybrid_rf_lcmd
 
-# Inspect feature-level OOB errors and RF vs LCMD split
+# Inspect scale-invariant feature-level OOB NRMSE and RF vs LCMD split
 round(imputed_results$oob, 3)
-table(method_used = ifelse(imputed_results$oob < 0.1, "RF", "LCMD"))
+table(method_used = ifelse(imputed_results$oob < 0.5, "RF", "LCMD"))
 sum(is.na(imputed_df[, target_cols]))
 ```
 
 `hybrid_imputation()` combines two complementary strategies:
 
-* **Random Forest (RF)** via `missForest::missForest()` for features that
-  are well-predicted by other variables (low OOBE).
-* **Left-Censored Missing Data (LCMD)** via `imputeLCMD::impute.MAR.MNAR()`
-  for features with higher OOBE.
+* **Random Forest (RF)** via `run_rf_imputation()` (`missForest::missForest()`)
+  for features that are well-predicted by other variables (low OOB NRMSE).
+* **Left-Censored Missing Data (LCMD)** via `run_lcmd_imputation()` (column-wise
+  QRILC / MinProb / MinDet with automatic log-space handling for positive
+  right-skewed intensities) for features with higher OOB NRMSE.
 
-The function fits RF per feature, uses the out-of-bag error (OOBE) to
-decide whether to keep the RF estimate or switch that feature to LCMD,
-and returns:
+The function fits RF per feature, converts `missForest`'s per-variable OOB MSE
+into scale-invariant per-feature NRMSE (`sqrt(MSE / var_obs)`), uses
+`oobe_threshold = 0.5` (corresponding to out-of-bag $R^2 > 0.75$) to decide
+whether to keep the RF estimate or switch that feature to LCMD, and returns:
 
-* `hybrid_rf_lcmd`: the combined result.
-* `rf` / `lcmd`: per-method outputs.
-* `oob`: OOBE values (helpful for diagnostics).
+* `hybrid_rf_lcmd`: the combined result (all rows retained; QC rows unchanged).
+* `rf` / `lcmd`: per-method outputs (all rows retained; QC rows unchanged).
+* `oob`: scale-invariant per-feature OOB NRMSE values (helpful for diagnostics).
 
 See the full reference: [`hybrid_imputation()`](../reference/hybrid_imputation.html).
 
@@ -114,7 +116,7 @@ imputed_all <- hybrid_imputation(
   log_transformed_df,
   target_cols = "@",
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   is_qc = NULL,
   control_RF = list(verbose = FALSE)
 )
@@ -146,7 +148,7 @@ imputed_qc_results <- hybrid_imputation(
   df_qc_missing,
   target_cols = "@",
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   is_qc = !df_qc_missing$is_qc,
   control_RF = list(verbose = FALSE)
 )
@@ -170,8 +172,8 @@ my_control_RF <- list(
 )
 
 my_control_LCMD <- list(
-  method.MAR = "KNN",
-  method.MNAR = "QRILC"
+  method.MNAR = "QRILC",
+  log_transform = "auto"
 )
 
 df_rf_lcmd_hybrid <- hybrid_imputation(
@@ -179,7 +181,7 @@ df_rf_lcmd_hybrid <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", log_transformed_df$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_LCMD = my_control_LCMD,
   control_RF = my_control_RF
 )
@@ -209,7 +211,7 @@ imputed_parallel <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", log_transformed_df$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = ctrl_parallel_RF
 )
 ```
