@@ -112,3 +112,46 @@ test_that("FUNnormalization_residualMixedModels handles NA in Y when listFixedTo
   expect_true(is.na(out_nlme[1]))
   expect_false(anyNA(out_nlme[-1]))
 })
+
+test_that("normalization_residualMixedModels validates listRandom, HeteroSked, and row counts", {
+  inp <- make_mixed_model_fixture()
+
+  expect_error(
+    normalization_residualMixedModels(inp, identifier = "ID_sample", listRandom = NULL, listFixedToKeep = "age"),
+    "listRandom"
+  )
+
+  inp_h <- inp
+  inp_h$data_samples$plate <- factor(rep(1:2, each = nrow(inp$data_samples) / 2))
+  expect_error(
+    normalization_residualMixedModels(inp_h, identifier = "ID_sample", listRandom = "batch", listFixedToKeep = "age", HeteroSked = "plate"),
+    "HeteroSked"
+  )
+
+  inp_mismatch <- inp
+  inp_mismatch$data_samples <- inp$data_samples[1:10, , drop = FALSE]
+  expect_error(
+    normalization_residualMixedModels(inp_mismatch, identifier = "ID_sample", listRandom = "batch", listFixedToKeep = "age"),
+    "col_samples should be the same"
+  )
+})
+
+test_that("normalization_residualMixedModels handles subset data_meta_features and preserves row order", {
+  inp <- make_mixed_model_fixture()
+  # Reorder input rows so they are not alphabetically sorted
+  perm <- c(10, 2, 1, setdiff(seq_len(nrow(inp$data_features)), c(10, 2, 1)))
+  inp$data_features <- inp$data_features[perm, , drop = FALSE]
+  inp$data_samples <- inp$data_samples[perm, , drop = FALSE]
+  inp$data_meta_features <- data.frame(Name = "f1", stringsAsFactors = FALSE)
+
+  out <- normalization_residualMixedModels(
+    list = inp,
+    identifier = "ID_sample",
+    listRandom = "batch",
+    listFixedToKeep = "age"
+  )
+
+  expect_identical(names(out), c("ID_sample", "f1"))
+  expect_identical(out$ID_sample, inp$data_features$ID_sample)
+  expect_false(anyNA(out$f1))
+})
