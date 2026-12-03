@@ -2,21 +2,23 @@
 % Please edit documentation in R/process-data.R
 \name{exclude_samples}
 \alias{exclude_samples}
-\title{Exclude samples with X missingness}
+\title{Exclude samples with excessive missingness}
 \usage{
 exclude_samples(df, missing_pct_sample = NULL)
 }
 \arguments{
-\item{df}{A data frame of feature data only}
+\item{df}{A data frame of feature data only (samples in rows with sample IDs as rownames, features in columns).}
 
-\item{missing_pct_sample}{Numeric, the threshold (between 0 and 1) for sample missing data exclusion (e.g., 0.2 for 20\%).}
+\item{missing_pct_sample}{Numeric threshold in \code{[0, 1]} for sample missingness exclusion (e.g., \code{0.2} for 20\%).}
 }
 \value{
 A list containing:
-\item{df}{The filtered data frame with excluded samples removed.}
-\item{excluded_samples}{A vector of the names of samples that were excluded.}
+\describe{
+  \item{df}{The filtered data frame with excluded samples removed (preserving rownames).}
+  \item{id_samples_exclude}{A character vector of the rownames of samples that were excluded.}
+}
 }
 \description{
-This function excludes samples from a dataset (\code{df}) based on a specified
-threshold of missing data percentage in a meta data file.
+Excludes samples (rows) from a feature data frame (\code{df}) whose
+proportion of missing values exceeds \code{missing_pct_sample}.
 }
