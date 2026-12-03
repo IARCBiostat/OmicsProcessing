@@ -56,7 +56,7 @@ imputed_df <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", clean_df$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = list(verbose = FALSE)
 )$hybrid_rf_lcmd
 
@@ -64,7 +64,9 @@ normalised_df <- normalise_SERRF(
   imputed_df,
   target_cols = "@",
   is_qc = grepl("^sQC", imputed_df$sample_type),
-  strata_col = "batch"
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05
 )
 ```
 
@@ -169,6 +171,60 @@ rep_map_corr <- res_corr$representatives_map
 
 dim(clustered_df_corr)
 rep_map_corr
+```
+
+### Example 3: Intensity-weighted cluster means (`method = "weighted_mean"`)
+
+When you want collapsed co-eluting clusters to remain directly on the same
+log-intensity scale as singleton features (rather than zero-mean PC1 scores),
+use `method = "weighted_mean"` (inspired by RAMClust `SpecData`,
+[Broeckling et al., 2014](https://doi.org/10.1021/ac501530d)). Passing
+`is_log = TRUE` computes abundance weights on the back-transformed `expm1()`
+scale so parent ions dominate lower-abundance isotopes while aggregating on the
+normalised log scale:
+
+```{r cluster-weighted-mean}
+res_wmean <- cluster_features_by_retention_time(
+  df = normalised_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", normalised_df$sample_type),
+  rt_height = 0.07,
+  method = "weighted_mean",
+  corr_thresh = 0.75,
+  is_log = TRUE
+)
+
+dim(res_wmean$clustered_df)
+res_wmean$representatives_map
+```
+
+### Example 4: Control-only freezing (`fit_subset`) and `apply_feature_clusters()`
+
+In nested case-control designs, you can fit correlation subclusters and
+projection weights strictly on controls (`fit_subset = (normalised_df$case_status == 0)`)
+to prevent case-to-control unsupervised leakage, then automatically project
+that frozen `cluster_model` onto all study samples (or apply it later to an
+independent validation cohort with `apply_feature_clusters()`):
+
+```{r cluster-fit-subset}
+res_ctrl <- cluster_features_by_retention_time(
+  df = normalised_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", normalised_df$sample_type),
+  rt_height = 0.07,
+  method = "weighted_mean",
+  corr_thresh = 0.75,
+  is_log = TRUE,
+  fit_subset = (normalised_df$case_status == 0)
+)
+
+# Apply the frozen model to any compatible data frame without refitting
+projected_all <- apply_feature_clusters(
+  normalised_df,
+  res_ctrl$cluster_model,
+  is_qc = grepl("^sQC", normalised_df$sample_type)
+)
+identical(projected_all, res_ctrl$clustered_df)
 ```
 
 ### Tips

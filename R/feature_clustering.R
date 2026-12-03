@@ -25,10 +25,11 @@
 #'   space. Smaller values create more clusters.
 #' @param method
 #'   Character string indicating how to obtain a single representative per
-#'   retention-time cluster. Either \code{"correlations"} or \code{"scores"}.
-#'   With \code{"scores"}, one existing feature per cluster is selected based
-#'   on pre-computed scores. With \code{"correlations"}, clusters are further
-#'   processed using correlation-based summarisation.
+#'   retention-time subcluster: \code{"correlations"} (PCA / \pkg{ClustOfVar}
+#'   synthetic PC1, default), \code{"scores"} (select the highest-scoring
+#'   original feature per subcluster), or \code{"weighted_mean"} (intensity-
+#'   weighted cluster mean \code{SpecFeat@*}, inspired by RAMClust
+#'   \code{SpecData}, Broeckling et al., 2014).
 #' @param scores
 #'   Named numeric vector of feature scores, required when
 #'   \code{method = "scores"}. Names must coincide with \code{target_cols}.
@@ -52,6 +53,18 @@
 #'   \code{!is_qc & fit_subset} is projected onto all non-QC rows via
 #'   \code{\link{apply_feature_clusters}}. Defaults to \code{NULL} (fit on all
 #'   non-QC rows).
+#' @param feature_weights
+#'   Optional named numeric vector of non-negative weights (names matching
+#'   \code{target_cols}) used when \code{method = "weighted_mean"} (e.g.,
+#'   pre-normalisation mean raw intensities). If \code{NULL}, abundance weights
+#'   are computed automatically from the fit subset (using \code{expm1()} when
+#'   \code{is_log = TRUE}).
+#' @param is_log
+#'   Logical scalar (default \code{FALSE}) used when
+#'   \code{method = "weighted_mean"} and \code{feature_weights = NULL}. Set to
+#'   \code{TRUE} for \code{log1p}-transformed inputs so abundance weights are
+#'   derived on the back-transformed intensity scale (\code{expm1}) while
+#'   aggregating features on the current log scale.
 #'
 #' @return
 #'   A list with three elements:
@@ -98,10 +111,21 @@
 #'       \item If \code{method = "correlations"}, each retention-time
 #'         cluster is passed as a feature list to
 #'         \code{cluster_features_based_on_correlations()}, which may
-#'         further split or summarise the cluster into synthetic variables
-#'         based on correlations.
+#'         further split or summarise the cluster into synthetic PC1 variables
+#'         (\code{SynthFeat@*}) based on correlations.
+#'       \item If \code{method = "weighted_mean"}, each retention-time cluster
+#'         is subclustered at \code{h = 1 - corr_thresh} and each multi-feature
+#'         subcluster is aggregated into an intensity-weighted cluster mean
+#'         (\code{SpecFeat@*}; Broeckling et al., 2014) that stays directly on
+#'         the input intensity or log scale.
 #'     }
 #' }
+#'
+#' @references
+#' Broeckling, C. D., Afsar, F. A., Neumann, S., Ben-Hur, A., & Prenni, J. E.
+#' (2014). RAMClust: A Novel Feature Clustering Method Enables Spectral-Matching-Based
+#' Annotation for Metabolomics Data. \emph{Analytical Chemistry}, 86(14),
+#' 6812--6818. \url{https://doi.org/10.1021/ac501530d}
 #'
 #' @seealso
 #'   \code{\link{apply_feature_clusters}},
@@ -156,11 +180,13 @@ cluster_features_by_retention_time <- function(
     target_cols = NULL,
     is_qc = NULL,
     rt_height = 0.07,
-    method = c("correlations", "scores"),
+    method = c("correlations", "scores", "weighted_mean"),
     scores = NULL,
     cut_height = 0.26,
     corr_thresh = 0.75,
-    fit_subset = NULL) {
+    fit_subset = NULL,
+    feature_weights = NULL,
+    is_log = FALSE) {
   method <- match.arg(method)
 
   if (is.null(is_qc)) {
@@ -173,6 +199,9 @@ cluster_features_by_retention_time <- function(
     if (!is.logical(fit_subset) || length(fit_subset) != nrow(df) || anyNA(fit_subset[!is_qc])) {
       stop("`fit_subset` must be NULL or a logical vector with length nrow(df) and no missing values among non-QC rows.")
     }
+  }
+  if (!is.logical(is_log) || length(is_log) != 1L || is.na(is_log)) {
+    stop("`is_log` must be a single non-missing logical value (TRUE or FALSE).")
   }
   if (!is.numeric(rt_height) || length(rt_height) != 1L || is.na(rt_height) || !is.finite(rt_height) || rt_height < 0) {
     stop("`rt_height` must be a single non-negative finite numeric value.")
@@ -233,6 +262,27 @@ cluster_features_by_retention_time <- function(
     }
   }
 
+  if (method == "weighted_mean" && !is.null(feature_weights)) {
+    if (!is.numeric(feature_weights) || is.null(names(feature_weights))) {
+      stop("`feature_weights` must be NULL or a named numeric vector.")
+    }
+    if (anyDuplicated(names(feature_weights))) {
+      stop("`feature_weights` must not contain duplicate names.")
+    }
+    missing_w <- setdiff(target_cols, names(feature_weights))
+    if (length(missing_w) > 0L) {
+      stop(
+        "`feature_weights` is missing entries for `target_cols`: ",
+        paste(missing_w[seq_len(min(5L, length(missing_w)))], collapse = ", "),
+        "."
+      )
+    }
+    w_vals <- feature_weights[target_cols]
+    if (anyNA(w_vals) || any(!is.finite(w_vals)) || any(w_vals < 0)) {
+      stop("`feature_weights` must contain finite non-negative numeric values for all `target_cols`.")
+    }
+  }
+
   retention_times <- parse_mass_rt(target_cols, "rt")
   if (anyNA(retention_times)) {
     bad_cols <- target_cols[is.na(retention_times)]
@@ -266,6 +316,18 @@ cluster_features_by_retention_time <- function(
       cluster_feature_list,
       cut_height = cut_height,
       corr_thresh = corr_thresh
+    )
+    representatives_map <- fit_res$representatives_map
+    components <- fit_res$components
+  }
+
+  if (method == "weighted_mean") {
+    fit_res <- fit_weighted_mean_clusters(
+      df_fit,
+      cluster_feature_list,
+      corr_thresh = corr_thresh,
+      feature_weights = feature_weights,
+      is_log = is_log
     )
     representatives_map <- fit_res$representatives_map
     components <- fit_res$components
@@ -794,6 +856,94 @@ get_features_representatives_based_on_scores <- function(
 #' res$representatives_map
 #'
 #' @export
+#' @noRd
+fit_weighted_mean_clusters <- function(df,
+                                       cluster_feature_list,
+                                       corr_thresh = 0.75,
+                                       feature_weights = NULL,
+                                       is_log = FALSE) {
+  `%>%` <- dplyr::`%>%`
+
+  compute_sub_weights <- function(sub_cols) {
+    if (!is.null(feature_weights)) {
+      w <- as.numeric(feature_weights[sub_cols])
+    } else {
+      sub_mat <- as.matrix(df[, sub_cols, drop = FALSE])
+      if (isTRUE(is_log)) {
+        w <- colMeans(expm1(pmax(sub_mat, 0)), na.rm = TRUE)
+      } else {
+        w <- colMeans(pmax(sub_mat, 0), na.rm = TRUE)
+      }
+    }
+    w[!is.finite(w) | w < 0] <- 0
+    if (sum(w) <= 0) {
+      w <- rep(1 / length(sub_cols), length(sub_cols))
+    } else {
+      w <- w / sum(w)
+    }
+    as.numeric(w)
+  }
+
+  representatives_map <- vector("list")
+  components <- list()
+  spec_count <- 1L
+
+  add_group_component <- function(sub_cols) {
+    if (length(sub_cols) == 1L) {
+      components[[length(components) + 1L]] <<- list(
+        type = "passthrough",
+        name = sub_cols[1L],
+        members = sub_cols[1L]
+      )
+    } else {
+      spec_name <- paste0("SpecFeat@", spec_count)
+      spec_count <<- spec_count + 1L
+      w_norm <- compute_sub_weights(sub_cols)
+      components[[length(components) + 1L]] <<- list(
+        type = "linear",
+        name = spec_name,
+        members = sub_cols,
+        intercept = 0,
+        weights = w_norm
+      )
+      representatives_map[[spec_name]] <<- sub_cols
+    }
+  }
+
+  for (i in seq_along(cluster_feature_list)) {
+    cluster <- cluster_feature_list[[i]]
+    if (length(cluster) == 1L) {
+      add_group_component(cluster)
+    } else if (length(cluster) == 2L) {
+      feature_df <- df %>% dplyr::select(dplyr::all_of(cluster))
+      pair_cor <- suppressWarnings(stats::cor(feature_df)[1, 2])
+      if (!is.na(pair_cor) && abs(pair_cor) >= corr_thresh) {
+        add_group_component(cluster)
+      } else {
+        for (nm in cluster) add_group_component(nm)
+      }
+    } else {
+      feature_matrix <- df %>%
+        dplyr::select(dplyr::all_of(cluster)) %>%
+        as.matrix()
+      cmat <- abs(suppressWarnings(stats::cor(feature_matrix)))
+      cmat[is.na(cmat)] <- 0
+      diag(cmat) <- 1
+      hc <- stats::hclust(stats::as.dist(1 - cmat), method = "average")
+      subclusters <- stats::cutree(hc, h = 1 - corr_thresh)
+      sub_list <- split(names(subclusters), subclusters)
+      for (sub_cols in sub_list) {
+        add_group_component(sub_cols)
+      }
+    }
+  }
+
+  list(
+    representatives_map = representatives_map,
+    components = components
+  )
+}
+
 #' @noRd
 fit_correlation_clusters <- function(df,
                                      cluster_feature_list,
