@@ -60,7 +60,7 @@ test_that("remove_outliers works with regex column selection", {
   is_qc <- rep(FALSE, nrow(df))
   is_qc[35:40] <- TRUE
 
-  df[1, ] <- 4
+  df[1, ] <- 10
   result <- remove_outliers(
     df,
     target_cols = "^metab_",

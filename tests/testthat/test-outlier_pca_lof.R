@@ -142,3 +142,92 @@ test_that("process_data returns plot_samples_outlier_pc1_pc2 when outlier = TRUE
   expect_s3_class(res$plot_samples_outlier, "ggmatrix")
   expect_s3_class(res$plot_samples_outlier_pc1_pc2, "ggplot")
 })
+
+test_that("outlier_pca_lof defaults to scale_pca = TRUE and detects outliers across mixed-scale features", {
+  expect_true(isTRUE(formals(outlier_pca_lof)$scale_pca))
+
+  set.seed(101)
+  n <- 60
+  # Two high-intensity features (1e7 scale) + 10 low-intensity features (1e2 scale)
+  df <- data.frame(
+    high1 = rnorm(n, mean = 1e7, sd = 2e6),
+    high2 = rnorm(n, mean = 1e7, sd = 2e6)
+  )
+  for (j in seq_len(10)) {
+    df[[paste0("low", j)]] <- rnorm(n, mean = 100, sd = 10)
+  }
+  rownames(df) <- sprintf("S_%02d", seq_len(n))
+  # Inject an extreme outlier only across the 10 low-intensity features (+12 SD)
+  df[1, paste0("low", 1:10)] <- df[1, paste0("low", 1:10)] + 120
+
+  res_scaled <- outlier_pca_lof(df, return_ggplot = FALSE, verbose = FALSE, scale_pca = TRUE)
+  res_unscaled <- outlier_pca_lof(df, return_ggplot = FALSE, verbose = FALSE, scale_pca = FALSE)
+
+  expect_true("S_01" %in% res_scaled$id_samples_outlier)
+  expect_false("S_01" %in% res_unscaled$id_samples_outlier)
+})
+
+test_that("outlier_pca_lof drops zero-variance columns before scaled PCA with a warning", {
+  set.seed(202)
+  df <- data.frame(
+    f1 = rnorm(50),
+    f2 = rnorm(50),
+    f3 = rnorm(50),
+    const_col = rep(5, 50)
+  )
+  rownames(df) <- sprintf("S_%02d", 1:50)
+  df[1, c("f1", "f2", "f3")] <- 20
+
+  expect_warning(
+    res <- outlier_pca_lof(df, return_ggplot = FALSE, verbose = FALSE, scale_pca = TRUE),
+    "Zero-variance \\(constant\\) feature\\(s\\) excluded before scaled PCA: const_col"
+  )
+  expect_true("S_01" %in% res$id_samples_outlier)
+  # Constant column is retained in the returned data frame
+  expect_true("const_col" %in% colnames(res$df))
+
+  # All-constant matrix skips cleanly with warnings
+  df_all_const <- data.frame(a = rep(1, 10), b = rep(2, 10))
+  rownames(df_all_const) <- sprintf("C_%02d", 1:10)
+  warnings_seen <- character(0)
+  res_const <- withCallingHandlers(
+    outlier_pca_lof(df_all_const, return_ggplot = FALSE, verbose = FALSE, scale_pca = TRUE),
+    warning = function(w) {
+      warnings_seen <<- c(warnings_seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  expect_true(any(grepl("No non-constant features available", warnings_seen)))
+  expect_identical(nrow(res_const$df), 10L)
+  expect_length(res_const$id_samples_outlier, 0L)
+})
+
+test_that("outlier_pca_lof handles small sample sizes (5 <= n <= 30) without LOF crash and skips n < 5", {
+  set.seed(303)
+  for (n in c(5L, 8L, 15L, 30L)) {
+    mat <- matrix(rnorm(n * 4), nrow = n, ncol = 4)
+    colnames(mat) <- paste0("F", 1:4)
+    rownames(mat) <- sprintf("S_%02d", seq_len(n))
+    mat[1, ] <- mat[1, ] + 12
+    df_small <- as.data.frame(mat)
+    expect_no_error(
+      res <- outlier_pca_lof(df_small, return_ggplot = FALSE, verbose = FALSE)
+    )
+    if (n >= 6L) {
+      expect_true("S_01" %in% res$id_samples_outlier)
+    }
+  }
+
+  df_tiny <- data.frame(F1 = 1:4, F2 = 5:8, row.names = paste0("T", 1:4))
+  expect_warning(
+    res_tiny <- outlier_pca_lof(df_tiny, return_ggplot = FALSE, verbose = FALSE),
+    "Fewer than 5 samples"
+  )
+  expect_identical(nrow(res_tiny$df), 4L)
+  expect_length(res_tiny$id_samples_outlier, 0L)
+
+  expect_error(
+    outlier_pca_lof(df_tiny, scale_pca = NA),
+    "`scale_pca` must be a single non-missing logical value"
+  )
+})

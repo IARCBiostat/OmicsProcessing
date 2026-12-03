@@ -849,24 +849,43 @@ transform_data <- function(
 #' @param return_ggplot Logical; if `TRUE`, returns the PCA pair plot and
 #'        standalone PC1 vs PC2 scatter plot highlighting outliers.
 #' @param verbose Logical; if `TRUE`, prints progress messages.
+#' @param scale_pca Logical; if `TRUE` (default), features are scaled to unit
+#'        variance (`stats::prcomp(..., center = TRUE, scale. = TRUE)`) before
+#'        PCA so high-intensity raw-scale features do not dominate the leading
+#'        principal components. Any zero-variance (constant) columns are
+#'        automatically dropped from PCA with a warning while being retained in
+#'        the returned `df`. Set to `FALSE` only if features are already on a
+#'        comparable variance scale and unscaled covariance PCA is explicitly
+#'        desired.
+#'
+#' @details
+#' `bigutilsr::LOF()` evaluates local density using neighbourhood sizes
+#' `seq_k = c(4, 10, 30)` by default. When fewer than 31 samples are provided
+#' (`5 <= nrow(df) <= 30`), `seq_k` is restricted dynamically to values
+#' strictly smaller than `nrow(df)` so LOF does not fail with a
+#' nearest-neighbour error. Inputs with fewer than 5 samples (or with zero
+#' non-constant features when `scale_pca = TRUE`) cannot be scored with LOF and
+#' are returned unchanged with a warning.
 #'
 #' @return A list with the following elements:
 #' \describe{
 #'   \item{df}{Filtered data frame with outliers removed. If missing values
-#'             are present, the original input is returned unchanged.}
+#'             are present or detection is skipped, the original input is
+#'             returned unchanged.}
 #'   \item{plot_samples_outlier}{A `GGally::ggpairs` plot object showing PCA
 #'                               pairs coloured by LOF with outliers flagged as
 #'                               triangles, or `NULL` if `return_ggplot = FALSE`,
-#'                               fewer than 2 PCs are available, or missing
-#'                               values were found.}
+#'                               fewer than 2 PCs are available, or detection
+#'                               was skipped.}
 #'   \item{plot_samples_outlier_pc1_pc2}{A `ggplot2` scatter plot of PC1 vs PC2
 #'                                       coloured by LOF with outliers flagged
 #'                                       as triangles and labelled by sample ID,
 #'                                       or `NULL` if `return_ggplot = FALSE`,
 #'                                       fewer than 2 PCs are available, or
-#'                                       missing values were found.}
+#'                                       detection was skipped.}
 #'   \item{id_samples_outlier}{A character vector of sample IDs (rownames)
-#'                             identified as outliers, or `NULL` if skipped.}
+#'                             identified as outliers, or `NULL` if skipped due
+#'                             to missing values.}
 #' }
 #'
 #' @export
@@ -882,13 +901,22 @@ transform_data <- function(
 outlier_pca_lof <- function(
     df,
     return_ggplot = TRUE,
-    verbose = TRUE) {
-  cat("# Outlier exclusion using PCA and LOF \n")
+    verbose = TRUE,
+    scale_pca = TRUE) {
+  if (!is.logical(scale_pca) || length(scale_pca) != 1L || is.na(scale_pca)) {
+    stop("`scale_pca` must be a single non-missing logical value (TRUE or FALSE).")
+  }
+
+  if (verbose) {
+    cat("# Outlier exclusion using PCA and LOF \n")
+  }
 
   # Check for missing values in the dataframe
   if (any(is.na(df))) {
-    cat("* There are missing values in the data; PCA is not possible with missing data\n")
-    cat("* Outlier exclusions will be skipped and the label will be changed to reflect this\n")
+    if (verbose) {
+      cat("* There are missing values in the data; PCA is not possible with missing data\n")
+      cat("* Outlier exclusions will be skipped and the label will be changed to reflect this\n")
+    }
     # Return without outlier information if there are missing values
     return(list(
       df = df,
@@ -896,143 +924,193 @@ outlier_pca_lof <- function(
       plot_samples_outlier_pc1_pc2 = NULL,
       id_samples_outlier = NULL
     ))
-  } else {
-    # Step 1: PCA sample-wise
-    pca_samples <- stats::prcomp(x = df, rank. = 10)
-    total_var <- sum(pca_samples$sdev^2)
-    pca_var_pct <- if (total_var > 0) {
-      round(100 * (pca_samples$sdev^2 / total_var), 1)
-    } else {
-      rep(0, length(pca_samples$sdev))
-    }
+  }
 
-    data_samples_analysis <- tibble::as_tibble(pca_samples$x) %>%
-      tibble::add_column(id = rownames(df), .before = 1) %>%
-      tibble::column_to_rownames(var = "id")
-
-    # Step 2: Sample Outlier Detection
-    llof_samples <- bigutilsr::LOF(data_samples_analysis) # Compute distances using local outlier factor
-    lof_thresh <- bigutilsr::tukey_mc_up(llof_samples) # Identify outlier threshold
-    outliers_samples <- which(llof_samples > lof_thresh)
-    id_samples_outlier <- rownames(data_samples_analysis)[outliers_samples]
-    if (verbose) {
-      cat(paste0("## Excluded ", length(id_samples_outlier), " sample(s)\n"))
-    }
-
-    # Step 3: Plots for sample outliers
-    data_samples_analysis$llof <- llof_samples
-    data_samples_analysis$outlier_status <- factor(
-      ifelse(seq_len(nrow(data_samples_analysis)) %in% outliers_samples, "Outlier", "Inlier"),
-      levels = c("Inlier", "Outlier")
+  if (nrow(df) < 5L) {
+    warning(
+      "Fewer than 5 samples supplied to `outlier_pca_lof()` (n = ", nrow(df),
+      "); skipping PCA + LOF outlier detection.",
+      call. = FALSE
     )
-    data_samples_analysis$sample_label <- ifelse(
-      data_samples_analysis$outlier_status == "Outlier",
-      rownames(data_samples_analysis),
-      ""
-    )
-
-    n_pcs <- min(10L, ncol(pca_samples$x))
-    if (return_ggplot && n_pcs >= 2L) {
-      if (verbose) {
-        cat("## Creating sample outlier plots\n")
-      }
-      plot_samples_outlier <- GGally::ggpairs(
-        data_samples_analysis,
-        upper = list(continuous = "blank"),
-        diag = list(continuous = "blankDiag"),
-        lower = list(continuous = GGally::wrap("points", size = 1.8, alpha = 0.85)),
-        columns = seq_len(n_pcs),
-        mapping = ggplot2::aes(color = llof, shape = outlier_status),
-        legend = c(2, 1)
-      ) +
-        ggplot2::scale_color_viridis_c(direction = -1, option = "F") +
-        ggplot2::scale_shape_manual(
-          name = NULL,
-          values = c(Inlier = 16, Outlier = 17),
-          breaks = "Outlier",
-          labels = "Outlier"
-        ) +
-        ggplot2::guides(
-          color = ggplot2::guide_colorbar(order = 1),
-          shape = ggplot2::guide_legend(order = 2)
-        ) +
-        ggplot2::labs(
-          color = paste0("Local outlier factor (thresh: ", round(lof_thresh, 2), ")"),
-          title = paste0("PCA + LOF outlier detection - Samples to exclude: ", length(outliers_samples))
-        ) +
-        ggplot2::theme_minimal() +
-        ggplot2::theme(
-          strip.background = ggplot2::element_rect(fill = "grey85", colour = NA),
-          legend.position = "bottom",
-          legend.box = "horizontal",
-          panel.spacing = grid::unit(0.8, "lines")
-        )
-
-      plot_samples_outlier_pc1_pc2 <- ggplot2::ggplot(
-        data_samples_analysis,
-        ggplot2::aes(
-          x = PC1,
-          y = PC2,
-          color = llof,
-          shape = outlier_status
-        )
-      ) +
-        ggplot2::geom_point(ggplot2::aes(size = outlier_status), alpha = 0.85) +
-        ggplot2::scale_color_viridis_c(direction = -1, option = "F") +
-        ggplot2::scale_shape_manual(
-          name = NULL,
-          values = c(Inlier = 16, Outlier = 17),
-          breaks = "Outlier",
-          labels = "Outlier"
-        ) +
-        ggplot2::scale_size_manual(values = c(Inlier = 2.2, Outlier = 3.8), guide = "none") +
-        ggplot2::guides(
-          color = ggplot2::guide_colorbar(order = 1),
-          shape = ggplot2::guide_legend(order = 2, override.aes = list(size = 3.5))
-        ) +
-        ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = 0.14)) +
-        ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.12)) +
-        ggplot2::labs(
-          x = paste0("PC1 (", pca_var_pct[1], "% variance)"),
-          y = paste0("PC2 (", pca_var_pct[2], "% variance)"),
-          color = paste0("LOF (thresh: ", round(lof_thresh, 2), ")"),
-          title = paste0("PC1 vs PC2 - Samples to exclude: ", length(outliers_samples))
-        ) +
-        ggplot2::theme_minimal(base_size = 12) +
-        ggplot2::theme(
-          legend.position = "bottom",
-          legend.box = "horizontal"
-        )
-
-      if (length(outliers_samples) > 0L) {
-        outlier_rows <- data_samples_analysis[data_samples_analysis$outlier_status == "Outlier", , drop = FALSE]
-        plot_samples_outlier_pc1_pc2 <- plot_samples_outlier_pc1_pc2 +
-          ggplot2::geom_text(
-            data = outlier_rows,
-            ggplot2::aes(label = sample_label),
-            vjust = -1.0,
-            size = 3.5,
-            fontface = "bold",
-            show.legend = FALSE
-          )
-      }
-    } else {
-      plot_samples_outlier <- NULL
-      plot_samples_outlier_pc1_pc2 <- NULL
-    }
-
-    # Step 4: Exclude Outliers
-    if (length(outliers_samples) > 0) {
-      df <- df[!rownames(df) %in% id_samples_outlier, , drop = FALSE] # Filter data
-    }
-
     return(list(
       df = df,
-      plot_samples_outlier = plot_samples_outlier,
-      plot_samples_outlier_pc1_pc2 = plot_samples_outlier_pc1_pc2,
-      id_samples_outlier = id_samples_outlier
+      plot_samples_outlier = NULL,
+      plot_samples_outlier_pc1_pc2 = NULL,
+      id_samples_outlier = character(0)
     ))
   }
+
+  df_pca <- df
+  if (isTRUE(scale_pca)) {
+    col_sds <- vapply(df_pca, stats::sd, numeric(1))
+    const_cols <- !is.finite(col_sds) | col_sds == 0
+    if (any(const_cols)) {
+      dropped <- colnames(df_pca)[const_cols]
+      preview <- if (length(dropped) > 5L) {
+        paste0(paste(dropped[1:5], collapse = ", "), ", ... (", length(dropped), " total)")
+      } else {
+        paste(dropped, collapse = ", ")
+      }
+      warning(
+        "Zero-variance (constant) feature(s) excluded before scaled PCA: ",
+        preview,
+        call. = FALSE
+      )
+      df_pca <- df_pca[, !const_cols, drop = FALSE]
+    }
+  }
+
+  if (ncol(df_pca) == 0L) {
+    warning(
+      "No non-constant features available for PCA; skipping PCA + LOF outlier detection.",
+      call. = FALSE
+    )
+    return(list(
+      df = df,
+      plot_samples_outlier = NULL,
+      plot_samples_outlier_pc1_pc2 = NULL,
+      id_samples_outlier = character(0)
+    ))
+  }
+
+  # Step 1: PCA sample-wise
+  n_rank <- min(10L, ncol(df_pca), nrow(df_pca))
+  pca_samples <- stats::prcomp(x = df_pca, center = TRUE, scale. = scale_pca, rank. = n_rank)
+  total_var <- sum(pca_samples$sdev^2)
+  pca_var_pct <- if (total_var > 0) {
+    round(100 * (pca_samples$sdev^2 / total_var), 1)
+  } else {
+    rep(0, length(pca_samples$sdev))
+  }
+
+  data_samples_analysis <- tibble::as_tibble(pca_samples$x) %>%
+    tibble::add_column(id = rownames(df), .before = 1) %>%
+    tibble::column_to_rownames(var = "id")
+
+  # Step 2: Sample Outlier Detection (restrict seq_k strictly below nrow(df))
+  seq_k <- c(4L, 10L, 30L)
+  seq_k <- seq_k[seq_k < nrow(df)]
+  llof_samples <- bigutilsr::LOF(data_samples_analysis, seq_k = seq_k)
+  lof_thresh <- bigutilsr::tukey_mc_up(llof_samples) # Identify outlier threshold
+  outliers_samples <- which(llof_samples > lof_thresh)
+  id_samples_outlier <- rownames(data_samples_analysis)[outliers_samples]
+  if (verbose) {
+    cat(paste0("## Excluded ", length(id_samples_outlier), " sample(s)\n"))
+  }
+
+  # Step 3: Plots for sample outliers
+  data_samples_analysis$llof <- llof_samples
+  data_samples_analysis$outlier_status <- factor(
+    ifelse(seq_len(nrow(data_samples_analysis)) %in% outliers_samples, "Outlier", "Inlier"),
+    levels = c("Inlier", "Outlier")
+  )
+  data_samples_analysis$sample_label <- ifelse(
+    data_samples_analysis$outlier_status == "Outlier",
+    rownames(data_samples_analysis),
+    ""
+  )
+
+  n_pcs <- min(10L, ncol(pca_samples$x))
+  if (return_ggplot && n_pcs >= 2L) {
+    if (verbose) {
+      cat("## Creating sample outlier plots\n")
+    }
+    plot_samples_outlier <- GGally::ggpairs(
+      data_samples_analysis,
+      upper = list(continuous = "blank"),
+      diag = list(continuous = "blankDiag"),
+      lower = list(continuous = GGally::wrap("points", size = 1.8, alpha = 0.85)),
+      columns = seq_len(n_pcs),
+      mapping = ggplot2::aes(color = llof, shape = outlier_status),
+      legend = c(2, 1)
+    ) +
+      ggplot2::scale_color_viridis_c(direction = -1, option = "F") +
+      ggplot2::scale_shape_manual(
+        name = NULL,
+        values = c(Inlier = 16, Outlier = 17),
+        breaks = "Outlier",
+        labels = "Outlier"
+      ) +
+      ggplot2::guides(
+        color = ggplot2::guide_colorbar(order = 1),
+        shape = ggplot2::guide_legend(order = 2)
+      ) +
+      ggplot2::labs(
+        color = paste0("Local outlier factor (thresh: ", round(lof_thresh, 2), ")"),
+        title = paste0("PCA + LOF outlier detection - Samples to exclude: ", length(outliers_samples))
+      ) +
+      ggplot2::theme_minimal() +
+      ggplot2::theme(
+        strip.background = ggplot2::element_rect(fill = "grey85", colour = NA),
+        legend.position = "bottom",
+        legend.box = "horizontal",
+        panel.spacing = grid::unit(0.8, "lines")
+      )
+
+    plot_samples_outlier_pc1_pc2 <- ggplot2::ggplot(
+      data_samples_analysis,
+      ggplot2::aes(
+        x = PC1,
+        y = PC2,
+        color = llof,
+        shape = outlier_status
+      )
+    ) +
+      ggplot2::geom_point(ggplot2::aes(size = outlier_status), alpha = 0.85) +
+      ggplot2::scale_color_viridis_c(direction = -1, option = "F") +
+      ggplot2::scale_shape_manual(
+        name = NULL,
+        values = c(Inlier = 16, Outlier = 17),
+        breaks = "Outlier",
+        labels = "Outlier"
+      ) +
+      ggplot2::scale_size_manual(values = c(Inlier = 2.2, Outlier = 3.8), guide = "none") +
+      ggplot2::guides(
+        color = ggplot2::guide_colorbar(order = 1),
+        shape = ggplot2::guide_legend(order = 2, override.aes = list(size = 3.5))
+      ) +
+      ggplot2::scale_x_continuous(expand = ggplot2::expansion(mult = 0.14)) +
+      ggplot2::scale_y_continuous(expand = ggplot2::expansion(mult = 0.12)) +
+      ggplot2::labs(
+        x = paste0("PC1 (", pca_var_pct[1], "% variance)"),
+        y = paste0("PC2 (", pca_var_pct[2], "% variance)"),
+        color = paste0("LOF (thresh: ", round(lof_thresh, 2), ")"),
+        title = paste0("PC1 vs PC2 - Samples to exclude: ", length(outliers_samples))
+      ) +
+      ggplot2::theme_minimal(base_size = 12) +
+      ggplot2::theme(
+        legend.position = "bottom",
+        legend.box = "horizontal"
+      )
+
+    if (length(outliers_samples) > 0L) {
+      outlier_rows <- data_samples_analysis[data_samples_analysis$outlier_status == "Outlier", , drop = FALSE]
+      plot_samples_outlier_pc1_pc2 <- plot_samples_outlier_pc1_pc2 +
+        ggplot2::geom_text(
+          data = outlier_rows,
+          ggplot2::aes(label = sample_label),
+          vjust = -1.0,
+          size = 3.5,
+          fontface = "bold",
+          show.legend = FALSE
+        )
+    }
+  } else {
+    plot_samples_outlier <- NULL
+    plot_samples_outlier_pc1_pc2 <- NULL
+  }
+
+  # Step 4: Exclude Outliers
+  if (length(outliers_samples) > 0) {
+    df <- df[!rownames(df) %in% id_samples_outlier, , drop = FALSE] # Filter data
+  }
+
+  return(list(
+    df = df,
+    plot_samples_outlier = plot_samples_outlier,
+    plot_samples_outlier_pc1_pc2 = plot_samples_outlier_pc1_pc2,
+    id_samples_outlier = id_samples_outlier
+  ))
 }
 
 #' Filter Samples Based on Case Control Criteria
