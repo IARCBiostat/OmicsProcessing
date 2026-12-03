@@ -7,8 +7,8 @@
 cluster_features_based_on_correlations(
   df,
   cluster_feature_list,
-  cut_height,
-  corr_thresh
+  cut_height = 0.26,
+  corr_thresh = 0.75
 )
 }
 \arguments{

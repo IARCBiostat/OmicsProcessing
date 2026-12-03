@@ -37,12 +37,10 @@
 #'   selected as the representative of each subcluster.
 #' @param cut_height
 #'   Numeric height used inside \code{cluster_features_based_on_correlations}
-#'   when \code{method = "correlations"}. Passed on to that function's
-#'   \code{cut_height} argument.
+#'   when \code{method = "correlations"}. Defaults to \code{0.26}.
 #' @param corr_thresh
-#'   Numeric threshold used inside \code{cluster_features_based_on_correlations}
-#'   when \code{method = "correlations"}. Passed on to that function's
-#'   \code{corr_thresh} argument.
+#'   Numeric correlation threshold in \code{[0, 1]} used for size-2 pairs and
+#'   subclustering. Defaults to \code{0.75}.
 #'
 #' @return
 #'   A list with two elements:
@@ -142,15 +140,26 @@ cluster_features_by_retention_time <- function(
     rt_height = 0.07,
     method = c("correlations", "scores"),
     scores = NULL,
-    cut_height = NULL,
-    corr_thresh = NULL) {
+    cut_height = 0.26,
+    corr_thresh = 0.75) {
   method <- match.arg(method)
 
   if (is.null(is_qc)) {
     is_qc <- rep(FALSE, nrow(df))
   }
-  if (length(is_qc) != nrow(df)) {
-    stop("`is_qc` must be a logical vector with the same length as nrow(df).")
+  if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
+    stop("`is_qc` must be a logical vector with length nrow(df) and no missing values.")
+  }
+  if (!is.numeric(rt_height) || length(rt_height) != 1L || is.na(rt_height) || !is.finite(rt_height) || rt_height < 0) {
+    stop("`rt_height` must be a single non-negative finite numeric value.")
+  }
+  if (!is.numeric(corr_thresh) || length(corr_thresh) != 1L || is.na(corr_thresh) || corr_thresh < 0 || corr_thresh > 1) {
+    stop("`corr_thresh` must be a single numeric value in [0, 1].")
+  }
+  if (method == "correlations") {
+    if (!is.numeric(cut_height) || length(cut_height) != 1L || is.na(cut_height) || !is.finite(cut_height) || cut_height < 0) {
+      stop("`cut_height` must be a single non-negative finite numeric value when `method = 'correlations'`.")
+    }
   }
 
   # 1) Exclude QC rows for all downstream computations + output
@@ -159,35 +168,51 @@ cluster_features_by_retention_time <- function(
   target_cols <- resolve_target_cols(df_use, target_cols)
 
   if (method == "scores") {
-    if (is.null(names(scores))) {
+    if (is.null(scores) || !is.numeric(scores) || is.null(names(scores))) {
       stop("`scores` must be a named numeric vector.")
+    }
+    if (anyDuplicated(names(scores))) {
+      dups <- unique(names(scores)[duplicated(names(scores))])
+      stop("`scores` contains duplicate names: ", paste(dups, collapse = ", "), ".")
     }
     if (length(target_cols) != length(scores)) {
       error_message <- paste0(
         "Error: `scores` must be the same length as the input `target_cols`:\n",
         "length(scores): ", length(scores), ".\n",
         "length(target_cols): ", length(target_cols), ".\nPlease make sure you are using the same columns.\n",
-        "The OmicsProcessing::resolve_target_cols() is used to construct the `target_cols`, please check the output of this funciton agains the input `scores`.\n"
+        "The OmicsProcessing::resolve_target_cols() is used to construct the `target_cols`, please check the output of this function against the input `scores`.\n"
       )
       stop(error_message)
     }
     if (!identical(sort(target_cols), sort(names(scores)))) {
+      extra_scores <- setdiff(names(scores), target_cols)
+      missing_scores <- setdiff(target_cols, names(scores))
       error_message <- paste0(
-        "Error: `scores` names must be the same the input `target_cols.` The following `scores` names were not in `target_cols`:\n",
-        setdiff(names(scores), target_cols), ".\n"
+        "Error: `scores` names must match `target_cols` exactly.\n",
+        if (length(extra_scores) > 0L) {
+          paste0("Extra names in `scores`: ", paste(extra_scores, collapse = ", "), ".\n")
+        } else {
+          ""
+        },
+        if (length(missing_scores) > 0L) {
+          paste0("Missing `target_cols` in `scores`: ", paste(missing_scores, collapse = ", "), ".\n")
+        } else {
+          ""
+        }
       )
-      if (length(setdiff(names(scores), target_cols)) > 0L) {
-        error_message <- paste0(
-          error_message,
-          "The following `target_cols` were not in among the `scores` names:\n",
-          setdiff(target_cols, names(scores)), ".\n"
-        )
-        stop(error_message)
-      }
+      stop(error_message)
     }
   }
 
   retention_times <- parse_mass_rt(target_cols, "rt")
+  if (anyNA(retention_times)) {
+    bad_cols <- target_cols[is.na(retention_times)]
+    stop(
+      "Could not parse numeric retention times from `target_cols`: ",
+      paste(bad_cols[seq_len(min(5L, length(bad_cols)))], collapse = ", "),
+      "."
+    )
+  }
   cluster_ids <- cluster_hierarchical(retention_times, height = rt_height)
 
   cluster_feature_list <- split(as.character(target_cols), cluster_ids)
@@ -277,6 +302,12 @@ cluster_hierarchical <- function(x,
   }
 
   x_mat <- as.matrix(x)
+  if (nrow(x_mat) == 0L) {
+    return(integer(0))
+  }
+  if (nrow(x_mat) == 1L) {
+    return(1L)
+  }
 
   dist_obj <- stats::dist(x_mat, method = dist_method)
   tree <- stats::hclust(dist_obj, method = hclust_method)
@@ -511,9 +542,9 @@ get_features_representatives_based_on_scores <- function(
       feature_df <- df %>%
         dplyr::select(dplyr::all_of(cluster))
 
-      pair_cor <- stats::cor(feature_df)[1, 2]
+      pair_cor <- suppressWarnings(stats::cor(feature_df)[1, 2])
 
-      if (pair_cor >= corr_thresh) {
+      if (!is.na(pair_cor) && abs(pair_cor) >= corr_thresh) {
         cluster_scores <- scores[cluster]
         max_idx <- which.max(cluster_scores)
         rep_feature <- cluster[max_idx]
@@ -527,7 +558,10 @@ get_features_representatives_based_on_scores <- function(
         dplyr::select(dplyr::all_of(cluster)) %>%
         as.matrix()
 
-      dist_mat <- stats::as.dist(1 - abs(stats::cor(feature_matrix)))
+      cmat <- abs(suppressWarnings(stats::cor(feature_matrix)))
+      cmat[is.na(cmat)] <- 0
+      diag(cmat) <- 1
+      dist_mat <- stats::as.dist(1 - cmat)
       hc <- stats::hclust(dist_mat, method = "average")
       subclusters <- stats::cutree(hc, h = 1 - corr_thresh)
       cluster_list <- split(names(subclusters), subclusters)
@@ -652,10 +686,16 @@ get_features_representatives_based_on_scores <- function(
 cluster_features_based_on_correlations <- function(
     df,
     cluster_feature_list,
-    cut_height,
-    corr_thresh) {
+    cut_height = 0.26,
+    corr_thresh = 0.75) {
   `%>%` <- dplyr::`%>%`
 
+  if (!is.numeric(cut_height) || length(cut_height) != 1L || is.na(cut_height) || !is.finite(cut_height) || cut_height < 0) {
+    stop("`cut_height` must be a single non-negative finite numeric value.")
+  }
+  if (!is.numeric(corr_thresh) || length(corr_thresh) != 1L || is.na(corr_thresh) || corr_thresh < 0 || corr_thresh > 1) {
+    stop("`corr_thresh` must be a single numeric value in [0, 1].")
+  }
 
   representatives_map <- vector("list")
   clustered_df <- tibble::new_tibble(list(), nrow = nrow(df))
@@ -671,9 +711,9 @@ cluster_features_based_on_correlations <- function(
       feature_df <- df %>%
         dplyr::select(dplyr::all_of(cluster))
 
-      pair_cor <- stats::cor(feature_df)[1, 2]
+      pair_cor <- suppressWarnings(stats::cor(feature_df)[1, 2])
 
-      if (pair_cor >= corr_thresh) {
+      if (!is.na(pair_cor) && abs(pair_cor) >= corr_thresh) {
         pca_res <- FactoMineR::PCA(
           feature_df,
           ncp = 1,
@@ -685,8 +725,9 @@ cluster_features_based_on_correlations <- function(
 
         representative <- as.matrix(feature_df) %*% loadings
 
-        cor_dir <- stats::cor(cbind(representative, feature_df))[1, 2]
-        representative <- as.data.frame(representative * sign(cor_dir))
+        cor_dir <- suppressWarnings(stats::cor(cbind(representative, feature_df))[1, 2])
+        orient_sign <- if (is.na(cor_dir) || cor_dir >= 0) 1 else -1
+        representative <- as.data.frame(representative * orient_sign)
 
         synth_feat_name <- paste0("SynthFeat@", synthetic_feature_count)
         synthetic_feature_count <- synthetic_feature_count + 1L
@@ -720,46 +761,30 @@ cluster_features_based_on_correlations <- function(
         matsim = TRUE
       )
 
-      unique_compounds_tmp <- lapply(seq_len(max(partition$cluster)), function(i) {
-        col_names <- colnames(feature_matrix)[partition$cluster == i]
-        split_names <- strsplit(col_names, "__", fixed = TRUE)
-
-        vapply(
-          X = split_names,
-          FUN = function(x) {
-            if (length(x) == 1L) x[1] else x[2]
-          },
-          FUN.VALUE = character(1)
-        )
+      unique_compounds_tmp <- lapply(seq_len(max(partition$cluster)), function(k) {
+        colnames(feature_matrix)[partition$cluster == k]
       })
 
-      sign_matrix_list <- vector("list", length(unique_compounds_tmp))
-
-      for (i in seq_along(unique_compounds_tmp)) {
-        first_feature <- unique_compounds_tmp[[i]][1]
-        tmp_cor <- stats::cor(cbind(
-          feature_matrix[, first_feature],
-          partition$scores[, i]
-        ))[1, 2]
-
-        sign_matrix_list[[i]] <- rep(sign(tmp_cor), nrow(df))
-      }
-
-      sign_matrix <- do.call(cbind, sign_matrix_list)
-      feature_cols <- partition$scores * sign_matrix
-      for (i in seq_along(unique_compounds_tmp)) {
-        cluster_i <- unique_compounds_tmp[[i]]
-        if (length(cluster_i) == 1L) {
-          rep_feature <- cluster_i[1L]
-          colnames(feature_cols)[i] <- rep_feature
+      for (k in seq_along(unique_compounds_tmp)) {
+        cluster_k <- unique_compounds_tmp[[k]]
+        if (length(cluster_k) == 1L) {
+          rep_feature <- cluster_k[1L]
+          clustered_df <- cbind(clustered_df, df[rep_feature])
         } else {
+          first_feature <- cluster_k[1L]
+          tmp_cor <- suppressWarnings(stats::cor(
+            feature_matrix[, first_feature],
+            partition$scores[, k]
+          ))
+          orient_sign <- if (is.na(tmp_cor) || tmp_cor >= 0) 1 else -1
+          synth_col <- data.frame(val = as.numeric(partition$scores[, k]) * orient_sign)
           synth_feat_name <- paste0("SynthFeat@", synthetic_feature_count)
           synthetic_feature_count <- synthetic_feature_count + 1L
-          colnames(feature_cols)[i] <- synth_feat_name
-          representatives_map[[synth_feat_name]] <- cluster_i
+          names(synth_col) <- synth_feat_name
+          clustered_df <- cbind(clustered_df, synth_col)
+          representatives_map[[synth_feat_name]] <- cluster_k
         }
       }
-      clustered_df <- cbind(clustered_df, feature_cols)
     }
   }
 

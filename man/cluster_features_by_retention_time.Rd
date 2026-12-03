@@ -11,8 +11,8 @@ cluster_features_by_retention_time(
   rt_height = 0.07,
   method = c("correlations", "scores"),
   scores = NULL,
-  cut_height = NULL,
-  corr_thresh = NULL
+  cut_height = 0.26,
+  corr_thresh = 0.75
 )
 }
 \arguments{
@@ -43,12 +43,10 @@ the input correlation threshold. The feature with the highest score is
 selected as the representative of each subcluster.}
 
 \item{cut_height}{Numeric height used inside \code{cluster_features_based_on_correlations}
-when \code{method = "correlations"}. Passed on to that function's
-\code{cut_height} argument.}
+when \code{method = "correlations"}. Defaults to \code{0.26}.}
 
-\item{corr_thresh}{Numeric threshold used inside \code{cluster_features_based_on_correlations}
-when \code{method = "correlations"}. Passed on to that function's
-\code{corr_thresh} argument.}
+\item{corr_thresh}{Numeric correlation threshold in \code{[0, 1]} used for
+size-2 pairs and subclustering. Defaults to \code{0.75}.}
 }
 \value{
 A list with two elements:
