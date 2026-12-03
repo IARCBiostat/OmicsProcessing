@@ -15,7 +15,8 @@ normalise_SERRF(
   scale_mode = c("multiplicative", "additive"),
   feature_group = NULL,
   feature_rt = NULL,
-  exclude_rt_window = 0
+  exclude_rt_window = 0,
+  return_diagnostics = FALSE
 )
 }
 \arguments{
@@ -61,9 +62,16 @@ retention times are parsed automatically from \code{"mass@rt"} names via
 When \code{> 0}, candidate predictors whose retention time falls within
 \code{+/- exclude_rt_window} of the target feature are excluded from SERRF
 predictor screening.}
+
+\item{return_diagnostics}{Logical scalar (default \code{FALSE}). When \code{TRUE},
+also runs \code{\link{evaluate_serrf_cvrsd}} (5-fold 80/20 Monte Carlo held-out QC
+cross-validation and study D-ratio) and returns a list with elements
+\code{df_normalised} and \code{diagnostics} instead of only the normalised data frame.}
 }
 \value{
-A normalized data frame.
+A normalized data frame when \code{return_diagnostics = FALSE} (default), or a
+list with \code{df_normalised} and \code{diagnostics} (output of
+\code{\link{evaluate_serrf_cvrsd}}) when \code{return_diagnostics = TRUE}.
 }
 \description{
 Applies the SERRF (Systematic Error Removal using Random Forest)

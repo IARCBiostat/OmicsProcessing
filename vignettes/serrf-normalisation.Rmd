@@ -97,6 +97,24 @@ summary_df <- data.frame(
 summary_df
 ```
 
+Because in-sample QC dispersion can be optimistic when Random Forests overfit
+pooled QCs on smaller cohorts, you can also evaluate out-of-sample generalisation
+using 5-fold 80%/20% held-out QC cross-validation (`evaluate_serrf_cvrsd()`, or
+pass `return_diagnostics = TRUE` to `normalise_SERRF()`):
+
+```{r serrf-cvrsd}
+cv_diag <- evaluate_serrf_cvrsd(
+  imputed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", imputed_df$sample_type),
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05,
+  n_folds = 5L
+)
+cv_diag$summary
+```
+
 `normalise_SERRF()` models unwanted technical variation using
 QC samples within each batch/stratum and applies SERRF normalisation to
 the specified feature columns. Use `target_cols` to select features by

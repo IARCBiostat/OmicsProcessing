@@ -433,3 +433,70 @@ test_that("normalise_SERRF excludes co-eluting degenerate ions via feature_group
   expect_gt(sd_bio_clean, sd_bio_leak)
   expect_gt(sd_bio_clean, 1.5)
 })
+
+test_that("evaluate_serrf_cvrsd and return_diagnostics = TRUE compute held-out cvRSD and D-ratio cleanly", {
+  set.seed(314)
+  n <- 120L
+  is_qc <- rep(c(TRUE, FALSE, FALSE, FALSE), length.out = n) # 30 QCs, 90 study samples across 2 batches
+  batch <- factor(rep(c("B1", "B2"), each = 60L))
+  t_run <- rep(seq(0, 1, length.out = 60L), 2L)
+  drift <- 1 + 1.2 * t_run + ifelse(batch == "B2", 0.6, 0)
+
+  mat <- matrix(0, nrow = n, ncol = 8L)
+  for (j in seq_len(8L)) {
+    base <- ifelse(is_qc, stats::rlnorm(n, 8, 0.05), stats::rlnorm(n, 8, 0.35))
+    mat[, j] <- base * drift
+  }
+  df_cv <- as.data.frame(mat)
+  colnames(df_cv) <- paste0("F", seq_len(8L))
+  df_cv$batch <- batch
+
+  # Preserve caller RNG
+  set.seed(55)
+  u_expected <- stats::runif(1)
+  set.seed(55)
+  diag <- evaluate_serrf_cvrsd(
+    df = df_cv,
+    target_cols = paste0("F", seq_len(8L)),
+    is_qc = is_qc,
+    strata_col = "batch",
+    num_screen_SERRF = 5L,
+    n_folds = 5L,
+    seed = 42
+  )
+  expect_identical(stats::runif(1), u_expected)
+
+  expect_named(diag, c("per_feature", "summary"))
+  expect_equal(nrow(diag$per_feature), 8L)
+  expect_true(all(c("feature", "raw_qc_rsd", "cv_qc_rsd", "raw_qc_mad_rsd",
+                    "cv_qc_mad_rsd", "raw_qc_sd", "cv_qc_sd",
+                    "raw_d_ratio", "cv_d_ratio") %in% colnames(diag$per_feature)))
+  # Held-out QC cvRSD and D-ratio should drop substantially on strong shared drift
+  expect_lt(diag$summary$median_cv_qc_rsd, diag$summary$median_raw_qc_rsd * 0.5)
+  expect_lt(diag$summary$median_cv_d_ratio, diag$summary$median_raw_d_ratio * 0.6)
+
+  # return_diagnostics = TRUE wraps both df_normalised and diagnostics
+  invisible(capture.output(
+    res_full <- suppressWarnings(
+      normalise_SERRF(
+        df = df_cv,
+        target_cols = paste0("F", seq_len(8L)),
+        is_qc = is_qc,
+        strata_col = "batch",
+        num_screen_SERRF = 5L,
+        seed = 42,
+        return_diagnostics = TRUE
+      )
+    )
+  ))
+  expect_named(res_full, c("df_normalised", "diagnostics"))
+  expect_equal(dim(res_full$df_normalised), dim(df_cv))
+  expect_equal(res_full$diagnostics$per_feature, diag$per_feature)
+
+  # Validation error when < 3 QCs per stratum
+  is_qc_two <- rep(c(TRUE, TRUE, rep(FALSE, 58L)), 2L)
+  expect_error(
+    evaluate_serrf_cvrsd(df_cv, paste0("F", 1:4), is_qc = is_qc_two, strata_col = "batch"),
+    "at least 3 QC samples"
+  )
+})
