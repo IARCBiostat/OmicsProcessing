@@ -80,3 +80,92 @@ test_that("returns NA for OOB when not available", {
         }
     )
 })
+
+test_that("run_rf_imputation defaults n_cores to 1 and handles n_cores = NA_integer_ safely", {
+    df <- generate_test_df(n = 20, na_frac = 0.2)$df
+    expect_message(
+        res_default <- run_rf_imputation(
+            df,
+            target_cols = c("A", "B", "C"),
+            control_RF = list(parallelize = "variables", ntree = 10, maxiter = 1, verbose = FALSE)
+        ),
+        "sequential mode"
+    )
+    expect_false(anyNA(res_default$imputed))
+
+    expect_message(
+        res_na <- run_rf_imputation(
+            df,
+            target_cols = c("A", "B", "C"),
+            control_RF = list(n_cores = NA_integer_, ntree = 10, maxiter = 1, verbose = FALSE)
+        ),
+        "sequential mode"
+    )
+    expect_false(anyNA(res_na$imputed))
+})
+
+test_that("run_rf_imputation returns scale-invariant per-feature NRMSE and handles matrix OOBerror", {
+    mock_missForest <- function(xmis, maxiter = 10, ntree = 100, variablewise = FALSE,
+                                verbose = FALSE, mtry = 1, parallelize = "no", ...) {
+        list(
+            ximp = data.frame(a = 1:4, b = 4:7),
+            OOBerror = matrix(c(0.2, 0.1, 0.3, 0.05), nrow = 2)
+        )
+    }
+    testthat::with_mocked_bindings(
+        missForest = mock_missForest,
+        .package = "missForest",
+        {
+            df <- data.frame(a = c(NA, 2, 3, 4), b = c(4, NA, 6, 7))
+            res <- run_rf_imputation(df, c("a", "b"))
+            expect_true(is.numeric(res$oob))
+            expect_false(is.list(res$oob))
+            expect_named(res$oob, c("a", "b"))
+            expected_nrmse <- sqrt(c(0.1, 0.05) / c(stats::var(df$a, na.rm = TRUE), stats::var(df$b, na.rm = TRUE)))
+            expect_equal(unname(res$oob), expected_nrmse)
+        }
+    )
+
+    # Verify scale invariance on real missForest run (1x vs 1e4x scaling)
+    set.seed(77)
+    x <- rnorm(60, 10, 2)
+    df1 <- data.frame(
+        f1 = x + rnorm(60, 0, 0.2),
+        f2 = 2 * x + rnorm(60, 0, 0.2),
+        f3 = -1.5 * x + rnorm(60, 0, 0.2),
+        f4 = rnorm(60, 5, 1)
+    )
+    df1$f1[1:4] <- NA
+    df1$f4[5:8] <- NA
+    df_scaled <- df1 * 1e4
+
+    set.seed(1)
+    r1 <- suppressMessages(run_rf_imputation(df1, colnames(df1), control_RF = list(ntree = 50, maxiter = 3, verbose = FALSE)))
+    set.seed(1)
+    r2 <- suppressMessages(run_rf_imputation(df_scaled, colnames(df_scaled), control_RF = list(ntree = 50, maxiter = 3, verbose = FALSE)))
+
+    expect_equal(unname(r1$oob), unname(r2$oob), tolerance = 0.05)
+    expect_lt(r1$oob[["f1"]], 0.5)
+    expect_gt(r1$oob[["f4"]], 0.5)
+})
+
+test_that("run_rf_imputation cleans up parallel cluster via on.exit when missForest errors", {
+    before_conns <- nrow(showConnections())
+    mock_missForest_err <- function(xmis, maxiter = 10, ntree = 100, variablewise = FALSE,
+                                    verbose = FALSE, mtry = 1, parallelize = "no", ...) {
+        stop("simulated missForest failure")
+    }
+    testthat::with_mocked_bindings(
+        missForest = mock_missForest_err,
+        .package = "missForest",
+        {
+            df <- data.frame(a = c(NA, 2, 3, 4), b = c(4, NA, 6, 7))
+            expect_error(
+                run_rf_imputation(df, c("a", "b"), control_RF = list(parallelize = "variables", n_cores = 2)),
+                "simulated missForest failure"
+            )
+        }
+    )
+    expect_equal(nrow(showConnections()), before_conns)
+    expect_identical(foreach::getDoParName(), "doSEQ")
+})
