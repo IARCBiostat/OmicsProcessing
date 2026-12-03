@@ -1,9 +1,9 @@
 test_that("normalise_SERRF handles valid input", {
   set.seed(123)
   df <- data.frame(
-    Feature1 = rnorm(12),
-    Feature2 = rnorm(12),
-    Feature3 = rnorm(12),
+    Feature1 = rnorm(12, mean = 100, sd = 10),
+    Feature2 = rnorm(12, mean = 100, sd = 10),
+    Feature3 = rnorm(12, mean = 100, sd = 10),
     Samplename = paste0("Sample", 1:12),
     batch = factor(rep(c("A", "B"), each = 6))
   )
@@ -25,10 +25,10 @@ test_that("normalise_SERRF handles valid input", {
 test_that("normalise_SERRF uses dummy strata when none provided", {
   set.seed(99)
   df <- data.frame(
-    Feature1 = rnorm(10),
-    Feature2 = rnorm(10),
-    Feature3 = rnorm(10),
-    Feature4 = rnorm(10),
+    Feature1 = rnorm(10, mean = 100, sd = 10),
+    Feature2 = rnorm(10, mean = 100, sd = 10),
+    Feature3 = rnorm(10, mean = 100, sd = 10),
+    Feature4 = rnorm(10, mean = 100, sd = 10),
     sample_id = paste0("S", seq_len(10)),
     stringsAsFactors = FALSE
   )
@@ -66,10 +66,10 @@ test_that("normalise_SERRF_ errors on NA in target features", {
 test_that("normalise_SERRF drops temporary factor column when coercing strata", {
   set.seed(1234)
   df <- data.frame(
-    Feature1 = rnorm(10),
-    Feature2 = rnorm(10),
-    Feature3 = rnorm(10),
-    Feature4 = rnorm(10),
+    Feature1 = rnorm(10, mean = 100, sd = 10),
+    Feature2 = rnorm(10, mean = 100, sd = 10),
+    Feature3 = rnorm(10, mean = 100, sd = 10),
+    Feature4 = rnorm(10, mean = 100, sd = 10),
     batch = rep(c("A", "B"), each = 5),
     stringsAsFactors = FALSE
   )
@@ -248,14 +248,24 @@ test_that("normalise_SERRF validates is_qc, strata_col NAs, num_threads, and avo
   )
   is_qc <- rep(c(TRUE, TRUE, TRUE, FALSE, FALSE, FALSE), 2)
 
-  # All-negative feature produces no Inf and no min(numeric(0)) warnings
-  expect_no_warning(
+  # All-negative feature emits a non-positive warning in multiplicative mode
+  # but produces no Inf, and runs cleanly without warning in additive mode
+  expect_warning(
     invisible(capture.output(
       res_neg <- normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch", num_screen_SERRF = 2, seed = 1)
-    ))
+    )),
+    "scale_mode = 'additive'"
   )
   expect_false(any(is.infinite(res_neg$F1)))
   expect_false(anyNA(res_neg$F1))
+
+  expect_no_warning(
+    invisible(capture.output(
+      res_add <- normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch", num_screen_SERRF = 2, seed = 1, scale_mode = "additive")
+    ))
+  )
+  expect_false(any(is.infinite(res_add$F1)))
+  expect_false(anyNA(res_add$F1))
 
   expect_error(normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = NULL, strata_col = "batch"), "is_qc")
   expect_error(normalise_SERRF(df_base, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch", num_threads = 0), "num_threads")
@@ -263,4 +273,44 @@ test_that("normalise_SERRF validates is_qc, strata_col NAs, num_threads, and avo
   df_na_batch <- df_base
   df_na_batch$batch[1] <- NA
   expect_error(normalise_SERRF(df_na_batch, c("F1", "F2", "F3"), is_qc = is_qc, strata_col = "batch"), "NA values")
+})
+
+test_that("normalise_SERRF handles skewed raw intensities symmetrically and supports additive mode on log1p/zero-median data", {
+  set.seed(123)
+  # Skewed raw intensities (mean >> median) with known multiplicative drift
+  n <- 80
+  is_qc <- rep(c(TRUE, FALSE, FALSE, FALSE), length.out = n)
+  t_run <- seq(0, 1, length.out = n)
+  drift <- 1 + 0.6 * t_run
+  mat <- matrix(0, nrow = n, ncol = 12)
+  for (j in seq_len(12)) {
+    base <- ifelse(is_qc, stats::rlnorm(n, 8, 0.05), stats::rlnorm(n, 8, 1.2))
+    mat[, j] <- base * drift
+  }
+  df_raw <- as.data.frame(mat)
+  colnames(df_raw) <- paste0("F", seq_len(12))
+
+  invisible(capture.output(
+    res_mult <- normalise_SERRF(df_raw, colnames(df_raw), is_qc = is_qc, scale_mode = "multiplicative", seed = 1)
+  ))
+  expect_false(anyNA(res_mult))
+  expect_true(all(is.finite(as.matrix(res_mult))))
+  # QC RSD substantially reduced
+  raw_qc_rsd <- stats::sd(df_raw$F1[is_qc]) / mean(df_raw$F1[is_qc])
+  norm_qc_rsd <- stats::sd(res_mult$F1[is_qc]) / mean(res_mult$F1[is_qc])
+  expect_lt(norm_qc_rsd, raw_qc_rsd * 0.5)
+
+  # Log-transformed data with additive drift and zero-median/negative feature
+  df_log <- as.data.frame(log1p(mat))
+  colnames(df_log) <- paste0("F", seq_len(12))
+  df_log$F1 <- df_log$F1 - stats::median(df_log$F1) # median == 0, contains negatives
+
+  expect_no_warning(
+    invisible(capture.output(
+      res_add <- normalise_SERRF(df_log, colnames(df_log), is_qc = is_qc, scale_mode = "additive", seed = 1)
+    ))
+  )
+  expect_false(anyNA(res_add))
+  expect_true(all(is.finite(as.matrix(res_add))))
+  expect_lt(stats::sd(res_add$F1[is_qc]), stats::sd(df_log$F1[is_qc]) * 0.5)
 })

@@ -32,6 +32,13 @@ serrf_derive_seed <- function(base_seed, ...) {
 #'   features (`length(target_cols) - 1`), it is capped to that number with a warning.
 #' @param seed Random number generator seed used to derive independent per-feature/batch seeds, default `0`. Set to `NULL` to avoid fixed seeding.
 #' @param num_threads Positive integer number of CPU threads passed to `ranger::ranger()` and `predict()`. Default is `1L` to prevent oversubscription on shared HPC/SLURM systems.
+#' @param scale_mode Character string specifying how SERRF drift predictions and
+#'   batch-median alignments are applied: `"multiplicative"` (default; the
+#'   original Fan et al. 2019 ratio formulation for strictly positive raw
+#'   intensities) or `"additive"` (subtractive drift removal and additive
+#'   batch-median alignment, recommended for `log1p`/`log2`-transformed or
+#'   signed features where multiplicative ratios can distort values near zero
+#'   or divide by zero).
 #'
 #' @return A normalized data frame.
 #' @export
@@ -41,7 +48,10 @@ normalise_SERRF <- function(df,
                             strata_col = NULL,
                             num_screen_SERRF = 10,
                             seed = 0,
-                            num_threads = 1L) {
+                            num_threads = 1L,
+                            scale_mode = c("multiplicative", "additive")) {
+    scale_mode <- match.arg(scale_mode)
+
     # Preserve caller global RNG state
     has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
     if (has_seed) {
@@ -147,6 +157,28 @@ normalise_SERRF <- function(df,
     qc_orig <- as.matrix(df[df[["__is_qc"]], target_cols, drop = FALSE])
     sample_orig <- as.matrix(df[!df[["__is_qc"]], target_cols, drop = FALSE])
 
+    if (identical(scale_mode, "multiplicative")) {
+        nonpos_feats <- target_cols[vapply(
+            target_cols,
+            function(nm) any(df[[nm]] <= 0),
+            logical(1)
+        )]
+        if (length(nonpos_feats) > 0L) {
+            preview <- if (length(nonpos_feats) > 5L) {
+                paste0(paste(nonpos_feats[1:5], collapse = ", "), ", ... (", length(nonpos_feats), " total)")
+            } else {
+                paste(nonpos_feats, collapse = ", ")
+            }
+            warning(
+                "`normalise_SERRF(..., scale_mode = 'multiplicative')` received non-positive values (<= 0) in feature(s): ",
+                preview,
+                ". Multiplicative SERRF ratios assume strictly positive raw intensities; ",
+                "for log-transformed or signed features use `scale_mode = 'additive'`.",
+                call. = FALSE
+            )
+        }
+    }
+
     df_normalised <- df
     corrs_train <- list()
     corrs_target <- list()
@@ -230,11 +262,49 @@ normalise_SERRF <- function(df,
             qc_idx <- which(qc_flags)
             sample_idx <- which(!qc_flags)
 
-            norm[qc_idx] <- norm[qc_idx] / ((pred_qc + mean(norm[qc_idx], na.rm = TRUE)) / mean(norm[qc_idx], na.rm = TRUE))
-            norm[sample_idx] <- norm[sample_idx] / ((pred_sample + mean(norm[sample_idx], na.rm = TRUE)) / stats::median(norm[sample_idx], na.rm = TRUE))
+            if (identical(scale_mode, "additive")) {
+                norm[qc_idx] <- norm[qc_idx] - pred_qc
+                norm[sample_idx] <- norm[sample_idx] - pred_sample
 
-            norm[qc_idx] <- norm[qc_idx] / (stats::median(norm[qc_idx], na.rm = TRUE) / stats::median(qc_orig[, feature_name], na.rm = TRUE))
-            norm[sample_idx] <- norm[sample_idx] / (stats::median(norm[sample_idx], na.rm = TRUE) / stats::median(sample_orig[, feature_name], na.rm = TRUE))
+                med_qc_b <- stats::median(norm[qc_idx], na.rm = TRUE)
+                med_qc_g <- stats::median(qc_orig[, feature_name], na.rm = TRUE)
+                if (is.finite(med_qc_b) && is.finite(med_qc_g)) {
+                    norm[qc_idx] <- norm[qc_idx] - (med_qc_b - med_qc_g)
+                }
+
+                med_s_b <- stats::median(norm[sample_idx], na.rm = TRUE)
+                med_s_g <- stats::median(sample_orig[, feature_name], na.rm = TRUE)
+                if (is.finite(med_s_b) && is.finite(med_s_g)) {
+                    norm[sample_idx] <- norm[sample_idx] - (med_s_b - med_s_g)
+                }
+            } else {
+                eps <- .Machine$double.eps * 100
+                mean_qc_b <- mean(norm[qc_idx], na.rm = TRUE)
+                if (is.finite(mean_qc_b) && abs(mean_qc_b) > eps) {
+                    denom_qc <- (pred_qc + mean_qc_b) / mean_qc_b
+                    safe_qc <- is.finite(denom_qc) & abs(denom_qc) > eps
+                    norm[qc_idx[safe_qc]] <- norm[qc_idx[safe_qc]] / denom_qc[safe_qc]
+                }
+
+                mean_s_b <- mean(norm[sample_idx], na.rm = TRUE)
+                if (is.finite(mean_s_b) && abs(mean_s_b) > eps) {
+                    denom_s <- (pred_sample + mean_s_b) / mean_s_b
+                    safe_s <- is.finite(denom_s) & abs(denom_s) > eps
+                    norm[sample_idx[safe_s]] <- norm[sample_idx[safe_s]] / denom_s[safe_s]
+                }
+
+                med_qc_b <- stats::median(norm[qc_idx], na.rm = TRUE)
+                med_qc_g <- stats::median(qc_orig[, feature_name], na.rm = TRUE)
+                if (is.finite(med_qc_b) && is.finite(med_qc_g) && abs(med_qc_b) > eps && abs(med_qc_g) > eps) {
+                    norm[qc_idx] <- norm[qc_idx] / (med_qc_b / med_qc_g)
+                }
+
+                med_s_b <- stats::median(norm[sample_idx], na.rm = TRUE)
+                med_s_g <- stats::median(sample_orig[, feature_name], na.rm = TRUE)
+                if (is.finite(med_s_b) && is.finite(med_s_g) && abs(med_s_b) > eps && abs(med_s_g) > eps) {
+                    norm[sample_idx] <- norm[sample_idx] / (med_s_b / med_s_g)
+                }
+            }
 
             non_fin <- !is.finite(norm)
             if (any(non_fin)) {
@@ -264,7 +334,7 @@ normalise_SERRF <- function(df,
             min_qc <- if (any(!na_qc)) min(feat_qc, na.rm = TRUE) else min(qc_orig[, feature_name], na.rm = TRUE)
             feat_qc[na_qc] <- stats::rnorm(sum(na_qc), mean = min_qc, sd = sd_qc * 0.1)
         }
-        if (orig_all_pos) {
+        if (identical(scale_mode, "multiplicative") && orig_all_pos) {
             neg_qc <- !is.na(feat_qc) & feat_qc < 0
             if (any(neg_qc)) {
                 pos_qc <- feat_qc[!is.na(feat_qc) & feat_qc > 0]
@@ -280,7 +350,7 @@ normalise_SERRF <- function(df,
             min_s <- if (any(!na_sample)) min(feat_sample, na.rm = TRUE) else min(sample_orig[, feature_name], na.rm = TRUE)
             feat_sample[na_sample] <- stats::rnorm(sum(na_sample), mean = min_s, sd = sd_s * 0.1)
         }
-        if (orig_all_pos) {
+        if (identical(scale_mode, "multiplicative") && orig_all_pos) {
             neg_sample <- !is.na(feat_sample) & feat_sample < 0
             if (any(neg_sample)) {
                 pos_s <- feat_sample[!is.na(feat_sample) & feat_sample > 0]

@@ -11,7 +11,8 @@ normalise_SERRF(
   strata_col = NULL,
   num_screen_SERRF = 10,
   seed = 0,
-  num_threads = 1L
+  num_threads = 1L,
+  scale_mode = c("multiplicative", "additive")
 )
 }
 \arguments{
@@ -32,6 +33,14 @@ features (\code{length(target_cols) - 1}), it is capped to that number with a wa
 \item{seed}{Random number generator seed used to derive independent per-feature/batch seeds, default \code{0}. Set to \code{NULL} to avoid fixed seeding.}
 
 \item{num_threads}{Positive integer number of CPU threads passed to \code{ranger::ranger()} and \code{predict()}. Default is \code{1L} to prevent oversubscription on shared HPC/SLURM systems.}
+
+\item{scale_mode}{Character string specifying how SERRF drift predictions and
+batch-median alignments are applied: \code{"multiplicative"} (default; the
+original Fan et al. 2019 ratio formulation for strictly positive raw
+intensities) or \code{"additive"} (subtractive drift removal and additive
+batch-median alignment, recommended for \code{log1p}/\code{log2}-transformed or
+signed features where multiplicative ratios can distort values near zero or
+divide by zero).}
 }
 \value{
 A normalized data frame.
