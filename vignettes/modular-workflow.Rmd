@@ -149,14 +149,21 @@ table(method_used = ifelse(imp_res$oob < 0.5, "RF", "LCMD"))
 
 Normalise technical run-order drift and batch/plate shifts using SERRF
 trained on pooled QC samples within each batch (`strata_col = "batch"`).
-See [SERRF normalisation](serrf-normalisation.html) for tuning guidance.
+Because Step 3 transformed intensities onto the `log1p()` scale, we use
+`scale_mode = "additive"` (use the default `"multiplicative"` on strictly
+positive raw intensities) and `exclude_rt_window = 0.05` to prevent co-eluting
+isotopes/adducts from leaking biological variance into drift predictions.
+See [SERRF normalisation](serrf-normalisation.html) for tuning and sample-size
+guidance ([Fan et al., 2019](https://doi.org/10.1021/acs.analchem.8b05592)).
 
 ```{r step5-serrf}
 df_normalised <- normalise_SERRF(
   df_imputed,
   target_cols = "@",
   is_qc = grepl("^sQC", df_imputed$sample_type),
-  strata_col = "batch"
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05
 )
 ```
 

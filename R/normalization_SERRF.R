@@ -13,13 +13,44 @@ serrf_derive_seed <- function(base_seed, ...) {
 
 #' SERRF Normalization
 #'
-#' Applies the SERRF normalization method to remove unwanted variation (Fan 2019, Anal Chem).
+#' Applies the SERRF (Systematic Error Removal using Random Forest)
+#' normalization method to remove unwanted technical variation (Fan et al.,
+#' 2019, \emph{Analytical Chemistry}, 91(5):3590--3596,
+#' \url{https://doi.org/10.1021/acs.analchem.8b05592}).
 #'
 #' Reproducibility is decoupled from column ordering and thread count by deriving
 #' an independent deterministic seed per \code{(feature, batch)} pair from
 #' \code{seed} (while preserving the caller's global \code{.Random.seed}),
 #' sorting selected predictors canonically, and passing \code{num.threads}
 #' explicitly to both \code{ranger::ranger()} and \code{stats::predict()}.
+#'
+#' @details
+#' ## Sample size and stratum recommendations
+#' Fan et al. (2019, \url{https://doi.org/10.1021/acs.analchem.8b05592})
+#' designed SERRF for large-scale untargeted metabolomics studies (typically
+#' \eqn{N \ge 500} total injections with frequent interspersed pooled QC
+#' samples). Each stratum strictly requires at least 2 QC samples and 2 non-QC
+#' study samples to compute Spearman screening correlations and fit random
+#' forest models. In addition, \code{normalise_SERRF()} emits warnings when:
+#' \itemize{
+#'   \item any stratum has fewer than 8 QC samples or fewer than 5 non-QC study
+#'     samples (underpowered per-batch screening and RF fitting), or
+#'   \item the total dataset has fewer than 500 rows (\code{nrow(df) < 500}).
+#' }
+#' On smaller cohorts or batches, verify generalisation using held-out QC
+#' cross-validation (e.g. \code{evaluate_serrf_cvrsd()}) rather than in-sample
+#' QC RSD alone.
+#'
+#' ## Co-eluting degenerate-ion exclusion
+#' On unclustered untargeted LC-MS peak tables, a compound's own \eqn{^{13}\mathrm{C}}
+#' isotopes, adducts, and in-source fragments share nearly identical retention
+#' times and correlate strongly (\eqn{r \ge 0.90}) in both QC and biological
+#' study samples. Including a feature's own degenerate ions as SERRF predictors
+#' can absorb genuine biological variation into the predicted drift. Supply
+#' \code{feature_group} (e.g. from adduct/isotope grouping or retention-time
+#' clustering) and/or \code{exclude_rt_window} (with \code{feature_rt} or
+#' auto-parsed \code{"mass@rt"} feature names) to exclude co-eluting or
+#' same-compound predictors when fitting each target feature.
 #'
 #' @param df A data frame or tibble.
 #' @param target_cols Feature columns to normalize (character vector or selector passed to `resolve_target_cols`). At least 2 features are required.
@@ -39,6 +70,27 @@ serrf_derive_seed <- function(base_seed, ...) {
 #'   batch-median alignment, recommended for `log1p`/`log2`-transformed or
 #'   signed features where multiplicative ratios can distort values near zero
 #'   or divide by zero).
+#' @param feature_group Optional vector (named by feature names in `target_cols`,
+#'   or unnamed of length `length(target_cols)`) assigning features to
+#'   compound/cluster groups. Predictors sharing the same non-`NA` group as the
+#'   target feature are excluded from SERRF predictor screening to prevent
+#'   degenerate-ion leakage.
+#' @param feature_rt Optional numeric vector of retention times (named by
+#'   feature names in `target_cols`, or unnamed of length `length(target_cols)`).
+#'   Used when `exclude_rt_window > 0`; if `NULL` and `exclude_rt_window > 0`,
+#'   retention times are parsed automatically from `"mass@rt"` names via
+#'   [parse_mass_rt()].
+#' @param exclude_rt_window Non-negative numeric scalar (default `0`, disabled).
+#'   When `> 0`, candidate predictors whose retention time falls within
+#'   `+/- exclude_rt_window` of the target feature are excluded from SERRF
+#'   predictor screening.
+#'
+#' @references
+#' Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
+#' R., Irvin, M. R., Arnett, D. K., Barupal, D. K., & Fiehn, O. (2019).
+#' Systematic Error Removal Using Random Forest for Normalizing Large-Scale
+#' Untargeted Lipidomics Data. \emph{Analytical Chemistry}, 91(5), 3590--3596.
+#' \url{https://doi.org/10.1021/acs.analchem.8b05592}
 #'
 #' @return A normalized data frame.
 #' @export
@@ -49,7 +101,10 @@ normalise_SERRF <- function(df,
                             num_screen_SERRF = 10,
                             seed = 0,
                             num_threads = 1L,
-                            scale_mode = c("multiplicative", "additive")) {
+                            scale_mode = c("multiplicative", "additive"),
+                            feature_group = NULL,
+                            feature_rt = NULL,
+                            exclude_rt_window = 0) {
     scale_mode <- match.arg(scale_mode)
 
     # Preserve caller global RNG state
@@ -140,18 +195,92 @@ normalise_SERRF <- function(df,
         num_screen_SERRF <- max_predictors
     }
 
+    # Validate degenerate-ion exclusion arguments
+    if (!is.numeric(exclude_rt_window) || length(exclude_rt_window) != 1L ||
+        is.na(exclude_rt_window) || !is.finite(exclude_rt_window) || exclude_rt_window < 0) {
+        stop("`exclude_rt_window` must be a single non-negative finite numeric value.")
+    }
+
+    grp_map <- NULL
+    if (!is.null(feature_group)) {
+        if (!is.null(names(feature_group))) {
+            grp_map <- stats::setNames(as.character(feature_group[target_cols]), target_cols)
+        } else if (length(feature_group) == length(target_cols)) {
+            grp_map <- stats::setNames(as.character(feature_group), target_cols)
+        } else {
+            stop("`feature_group` must be named by `target_cols` or have length equal to `length(target_cols)`.")
+        }
+    }
+
+    rt_map <- NULL
+    if (exclude_rt_window > 0) {
+        if (is.null(feature_rt)) {
+            parsed_rt <- tryCatch(parse_mass_rt(target_cols, what = "rt"), error = function(e) NULL)
+            if (is.null(parsed_rt) || anyNA(parsed_rt)) {
+                stop(
+                    "`exclude_rt_window > 0` requires `feature_rt` when `target_cols` are not valid 'mass@rt' names."
+                )
+            }
+            rt_map <- stats::setNames(as.numeric(parsed_rt), target_cols)
+        } else if (!is.null(names(feature_rt))) {
+            if (!all(target_cols %in% names(feature_rt))) {
+                stop("Named `feature_rt` must cover all `target_cols`.")
+            }
+            rt_vals <- as.numeric(feature_rt[target_cols])
+            if (anyNA(rt_vals) || any(!is.finite(rt_vals))) {
+                stop("`feature_rt` must contain finite numeric retention times for all `target_cols`.")
+            }
+            rt_map <- stats::setNames(rt_vals, target_cols)
+        } else if (is.numeric(feature_rt) && length(feature_rt) == length(target_cols)) {
+            if (anyNA(feature_rt) || any(!is.finite(feature_rt))) {
+                stop("`feature_rt` must contain finite numeric retention times with no NAs.")
+            }
+            rt_map <- stats::setNames(as.numeric(feature_rt), target_cols)
+        } else {
+            stop("`feature_rt` must be a numeric vector named by `target_cols` or of length `length(target_cols)`.")
+        }
+    }
+
     # ---- Initialization ----
     batch_levels <- levels(df[[strata_col]])
     df[["__is_qc"]] <- is_qc
 
+    underpowered_strata <- character(0)
     for (batch in batch_levels) {
         bm <- df[[strata_col]] == batch
-        if (sum(bm & is_qc) < 2L || sum(bm & !is_qc) < 1L) {
+        n_qc_b <- sum(bm & is_qc)
+        n_s_b <- sum(bm & !is_qc)
+        if (n_qc_b < 2L || n_s_b < 2L) {
             stop(
-                "Each stratum must contain at least 2 QC samples and 1 non-QC sample (failed for stratum '",
-                batch, "')."
+                "Each stratum must contain at least 2 QC samples and 2 non-QC samples (failed for stratum '",
+                batch, "': n_qc = ", n_qc_b, ", n_sample = ", n_s_b, ")."
             )
         }
+        if (n_qc_b < 8L || n_s_b < 5L) {
+            underpowered_strata <- c(
+                underpowered_strata,
+                paste0(batch, " (n_qc = ", n_qc_b, ", n_sample = ", n_s_b, ")")
+            )
+        }
+    }
+
+    if (length(underpowered_strata) > 0L) {
+        warning(
+            "Underpowered stratum/strata detected in `normalise_SERRF()` (recommended: n_qc >= 8 and n_sample >= 5 per stratum): ",
+            paste(underpowered_strata, collapse = "; "),
+            ". Consider merging sparse strata or verifying held-out QC performance (Fan et al., 2019, https://doi.org/10.1021/acs.analchem.8b05592).",
+            call. = FALSE
+        )
+    }
+
+    if (nrow(df) < 500L) {
+        warning(
+            "`normalise_SERRF()` received N = ", nrow(df),
+            " total rows (< 500). SERRF was developed for large-scale cohorts (N >= 500; Fan et al., 2019, ",
+            "Anal. Chem. 91(5):3590-3596, https://doi.org/10.1021/acs.analchem.8b05592); on smaller cohorts ",
+            "RF models may overfit pooled QCs. Verify generalisation with held-out QC cvRSD.",
+            call. = FALSE
+        )
     }
 
     qc_orig <- as.matrix(df[df[["__is_qc"]], target_cols, drop = FALSE])
@@ -209,6 +338,23 @@ normalise_SERRF <- function(df,
         }
         feature_name <- target_cols[j]
         other_cols <- setdiff(target_cols, feature_name)
+        if (!is.null(grp_map) && !is.na(grp_map[[feature_name]])) {
+            same_grp <- names(grp_map)[!is.na(grp_map) & grp_map == grp_map[[feature_name]]]
+            other_cols <- setdiff(other_cols, same_grp)
+        }
+        if (!is.null(rt_map) && exclude_rt_window > 0) {
+            near_rt <- names(rt_map)[abs(rt_map - rt_map[[feature_name]]) <= exclude_rt_window]
+            other_cols <- setdiff(other_cols, near_rt)
+        }
+        if (length(other_cols) == 0L) {
+            warning(
+                "No eligible predictor features remain for '", feature_name,
+                "' after excluding same-group/co-eluting features; retaining original values.",
+                call. = FALSE
+            )
+            next
+        }
+        k_screen <- min(num_screen_SERRF, length(other_cols))
         orig_all_pos <- all(df[[feature_name]] > 0)
 
         for (batch in batch_levels) {
@@ -227,8 +373,8 @@ normalise_SERRF <- function(df,
             corr_target_order <- other_cols[order(-c_tg, other_cols)]
 
             sel_names <- character(0)
-            l <- min(num_screen_SERRF, length(other_cols))
-            while (length(sel_names) < num_screen_SERRF && l <= length(other_cols)) {
+            l <- k_screen
+            while (length(sel_names) < k_screen && l <= length(other_cols)) {
                 sel_names <- intersect(corr_train_order[seq_len(l)], corr_target_order[seq_len(l)])
                 l <- l + 1L
             }
