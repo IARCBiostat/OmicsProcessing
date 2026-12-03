@@ -571,26 +571,33 @@ exclude_features <- function(
   return(list(df = df, id_features_exclude = excluded_features))
 }
 
-#' Exclude samples with X missingness
+#' Exclude samples with excessive missingness
 #'
-#' This function excludes samples from a dataset (`df`) based on a specified
-#' threshold of missing data percentage in a meta data file.
+#' Excludes samples (rows) from a feature data frame (`df`) whose
+#' proportion of missing values exceeds `missing_pct_sample`.
 #'
-#' @param df A data frame of feature data only
-#' @param missing_pct_sample Numeric, the threshold (between 0 and 1) for sample missing data exclusion (e.g., 0.2 for 20%).
+#' @param df A data frame of feature data only (samples in rows with sample IDs as rownames, features in columns).
+#' @param missing_pct_sample Numeric threshold in `[0, 1]` for sample missingness exclusion (e.g., `0.2` for 20%).
 #'
 #' @return A list containing:
-#' \item{df}{The filtered data frame with excluded samples removed.}
-#' \item{excluded_samples}{A vector of the names of samples that were excluded.}
+#' \describe{
+#'   \item{df}{The filtered data frame with excluded samples removed (preserving rownames).}
+#'   \item{id_samples_exclude}{A character vector of the rownames of samples that were excluded.}
+#' }
 #'
 #' @export
 exclude_samples <- function(
     df,
     missing_pct_sample = NULL) {
+  if (is.null(missing_pct_sample) || !is.numeric(missing_pct_sample) ||
+      length(missing_pct_sample) != 1L || is.na(missing_pct_sample) ||
+      missing_pct_sample < 0 || missing_pct_sample > 1) {
+    stop("'missing_pct_sample' must be a single numeric value in [0, 1].")
+  }
+
   # Initialize the excluded samples vector
   excluded_samples <- character(0)
 
-  # Check if extreme exclusion of samples is enabled
   VAR_missing_pct <- missing_pct_sample
   cat(paste0("# Exclusion samples: excluding samples with more than ", VAR_missing_pct * 100, "% missingness \n"))
 
@@ -600,23 +607,14 @@ exclude_samples <- function(
   # Identify samples to exclude based on missing data threshold
   excluded_samples <- names(missing_percentages[missing_percentages > VAR_missing_pct])
 
-  # Remove identified samples from main data
-  if (length(excluded_samples) > 0) { # Check if excluded_samples is not empty
-    df <- df %>%
-      tibble::rownames_to_column("rowname") %>% # Convert rownames to column
-      dplyr::filter(!rowname %in% excluded_samples) %>% # Filter using dplyr
-      tibble::column_to_rownames("rowname") # Convert back to rownames
-  }
-
-  # If df has only one column, convert it to a data frame explicitly
-  if (ncol(df) == 1) {
-    df <- tibble::as_tibble(df)
+  # Remove identified samples from main data while preserving data.frame class and rownames
+  if (length(excluded_samples) > 0) {
+    df <- df[!(rownames(df) %in% excluded_samples), , drop = FALSE]
   }
 
   # Report excluded samples
   cat(paste0("## Exclusion samples: excluded ", length(excluded_samples), " sample(s) \n"))
 
-  # Filter df_meta_samples if provided
   return(list(df = df, id_samples_exclude = excluded_samples))
 }
 
