@@ -80,13 +80,16 @@ dim(df_filtered)
 
 ## Step 2: Detect and remove outlier samples
 
-Detect outlying non-QC samples in PCA space using Local Outlier Factor
-(LOF), temporarily imputing missing values with half the column minimum
-and restoring original `NA`s afterward. Because `example_metabolomics`
-has batch offsets before normalisation, stratifying by `"batch"`
-identifies outliers cleanly within each batch (catching all three
-injected per-batch outliers). See [Outlier removal](outlier-removal.html)
-for PCA + LOF diagnostics and unstratified vs stratified options.
+Detect outlying non-QC samples in unit-variance scaled PCA space
+(`scale_pca = TRUE`, the default so high-intensity peaks do not dominate PC1)
+using Local Outlier Factor (LOF), temporarily imputing missing values with half
+the column minimum (`"half-min-value"`, appropriate here because raw LC-MS peak
+intensities are strictly positive; use `impute_method = "median"` for
+log-transformed or signed data) and restoring original `NA`s afterward. Because
+`example_metabolomics` has batch offsets before normalisation, stratifying by
+`"batch"` identifies within-batch outliers cleanly. See
+[Outlier removal](outlier-removal.html) for PCA + LOF diagnostics,
+`scale_pca`, and unstratified vs stratified options.
 
 ```{r step2-outliers}
 outliers <- remove_outliers(

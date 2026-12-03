@@ -158,18 +158,34 @@ res_grp$excluded_ids
 
 ### Implementation notes & requirements
 
-* **PCA:** implemented via `stats::prcomp()`.
+* **PCA:** implemented via `stats::prcomp(..., center = TRUE, scale. = scale_pca)`.
+  By default, **`scale_pca = TRUE`** scales features to unit variance so that
+  high-intensity raw-scale features do not dominate the leading principal
+  components. Zero-variance (constant) columns are automatically dropped from
+  PCA with a warning while being retained in `df_filtered`. Set
+  `scale_pca = FALSE` only if your features are already on a common variance
+  scale and unscaled covariance PCA is explicitly desired.
+* **Temporary imputation (`impute_method`):** use `"half-min-value"` only for
+  strictly positive raw intensities with left-censored (below-LOD) missingness.
+  For log-transformed data, Olink NPX values, signed/negative features, or
+  missing-at-random (MAR) technical failures, use **`impute_method = "median"`**
+  instead so missing entries are placed at the centre of the distribution rather
+  than distorting PCA.
 * **LOF distances:** computed with `bigutilsr::LOF()`.
 * **Outlier thresholding:** via `bigutilsr::tukey_mc_up()`.
 
 Practical constraints:
 
 * You must have **enough non-QC samples per stratum** for PCA and LOF to
-  be meaningful. `bigutilsr::LOF()` uses neighbour sizes up to `K = 30`
-  by default, so ensure **`n_samples_stratum > 30`** for stable results.
+  be meaningful. `bigutilsr::LOF()` uses neighbour sizes `seq_k = c(4, 10, 30)`
+  by default; for smaller strata (`5 <= n <= 30`), `outlier_pca_lof()`
+  dynamically restricts `seq_k` to values strictly smaller than `n`, and strata
+  with `n < 5` are skipped. Aim for **`n_samples_stratum > 30`** whenever
+  possible for stable LOF estimates.
 * Features in `target_cols` should be **numeric**, with **no infinite
-  values**; missing values are handled by the optional imputation step
-  but **constant/zero-variance features** can break PCA.
+  values**; missing values are handled by the optional imputation step and
+  constant/zero-variance features are automatically excluded before scaled PCA
+  with a warning.
 * Very high **p/n ratios** (many more features than samples) can make PCA
   and LOF unstable. Consider filtering features before running this
   step.

@@ -12,24 +12,28 @@ remove_outliers(
   impute_method = NULL,
   restore_missing_values = TRUE,
   return_ggplots = FALSE,
-  strata = NULL
+  strata = NULL,
+  scale_pca = TRUE
 )
 }
 \arguments{
 \item{df}{A data.frame with features in columns and samples in rows.}
 
-\item{target_cols}{Character vector of column names (or tidyselect helpers if supported by
-\code{resolve_target_cols()}). If \code{NULL}, uses \code{resolve_target_cols(df, NULL)} to infer targets.}
+\item{target_cols}{Character vector of column names, a single regular
+expression string, or \code{NULL} (all columns), resolved via
+\code{resolve_target_cols()}.}
 
-\item{is_qc}{Logical vector (length \code{nrow(df)}) marking QC rows to exclude from detection.
-Defaults to all \code{FALSE}.}
+\item{is_qc}{Logical vector (length \code{nrow(df)}, no \code{NA}s) marking QC
+rows to exclude from detection. Defaults to all \code{FALSE}.}
 
 \item{method}{Character; currently supports \code{"pca-lof-overall"} (default behavior).}
 
-\item{impute_method}{\code{NULL} (default) or \code{"half-min-value"}. When set, missing values in \code{target_cols}
-are imputed as half the minimum non-missing value—by default \strong{within each stratum}; if any
-stratum has a target column entirely \code{NA}, imputation is performed \strong{globally} on non-QC rows
-(see Missing-data policy).}
+\item{impute_method}{\code{NULL} (default), \code{"half-min-value"}, or
+\code{"median"}. When set, missing values in \code{target_cols} are temporarily
+imputed -- by default \strong{within each stratum}; if any stratum has a target
+column entirely \code{NA}, imputation is performed \strong{globally} on non-QC
+rows (see Missing-data policy). Use \code{"median"} for log-transformed, NPX,
+signed, or MAR-missing data where half-minimum imputation is inappropriate.}
 
 \item{restore_missing_values}{Logical; if \code{TRUE}, original \code{NA}s in \code{target_cols} are restored
 after filtering.}
@@ -41,6 +45,11 @@ plots (\code{plot_samples_outlier_pc1_pc2}).}
 \item{strata}{\code{NULL} (default), a single column name in \code{df}, or an external vector of length
 \code{nrow(df)}. When provided, outlier detection is run independently within each stratum
 (QC rows excluded within the stratum).}
+
+\item{scale_pca}{Logical; passed to \code{\link{outlier_pca_lof}}. Defaults to
+\code{TRUE} so features are scaled to unit variance before PCA and
+high-intensity features do not dominate the leading PCs. Set to \code{FALSE}
+only if unscaled covariance PCA is explicitly desired.}
 }
 \value{
 A list with:
@@ -56,8 +65,9 @@ Wrapper around \code{outlier_pca_lof()} with conveniences:
 \itemize{
 \item Select a subset of columns (\code{target_cols})
 \item Exclude QC rows from outlier detection
-\item Temporarily impute missing values (half of column minimum) for detection
+\item Temporarily impute missing values (\code{"half-min-value"} or \code{"median"}) for detection
 \item Apply detection independently within user-defined strata (\code{strata})
+\item Scale features to unit variance before PCA by default (\code{scale_pca = TRUE})
 }
 }
 \details{
@@ -73,17 +83,22 @@ Set \code{strata} to:
 Outlier detection is performed \strong{independently within each stratum} on non-QC rows
 (QC rows are always excluded from detection but retained in the output). Strata with
 fewer than 5 non-QC samples are skipped (no outliers removed for that stratum).
+For strata with \code{5 <= n <= 30} non-QC samples, \code{outlier_pca_lof()}
+dynamically restricts \code{bigutilsr::LOF(seq_k)} to values strictly smaller
+than \code{n}.
 }
 
 \subsection{Missing-data policy}{
 \itemize{
 \item If \code{impute_method = NULL} and any \code{target_cols} contain missing values among non-QC rows,
 the function \strong{errors} and lists the affected columns with counts. Enable
-\code{impute_method = "half-min-value"} or resolve missingness beforehand.
-\item If \code{impute_method = "half-min-value"}:
+\code{impute_method = "half-min-value"} (for strictly positive raw intensities with
+left-censored missingness), \code{impute_method = "median"} (for log-transformed,
+Olink NPX, negative-valued, or MAR data), or resolve missingness beforehand.
+\item If \code{impute_method} is \code{"half-min-value"} or \code{"median"}:
 \itemize{
 \item The function first checks for target columns that are \strong{entirely \code{NA} across all non-QC rows}.
-If any exist, it \strong{errors} (a half-minimum cannot be computed).
+If any exist, it \strong{errors} (a temporary imputation value cannot be computed).
 \item It then checks, \strong{per stratum}, for target columns that are entirely \code{NA} \strong{within that stratum}.
 If any are found, a \strong{warning} is emitted listing the affected strata and columns, and
 \strong{temporary imputation is applied on the whole non-QC dataset (ignoring stratification)},
@@ -124,7 +139,7 @@ res3 <- remove_outliers(
   df,
   target_cols = c("f1", "f2"),
   strata = my_strata,
-  impute_method = "half-min-value"
+  impute_method = "median"
 )
 
 # 4) Stratum with all-NA target columns -> triggers global temporary imputation (warning)
@@ -132,12 +147,12 @@ res3 <- remove_outliers(
 df2 <- data.frame(
   f1 = c(1, 2, 3, NA, NA, NA),
   f2 = c(2, 3, 4, NA, NA, NA),
-  batch = c("A","A","A","B","B","B")
+  batch = c("A", "A", "A", "B", "B", "B")
 )
 rownames(df2) <- paste0("s", seq_len(nrow(df2)))
 remove_outliers(
   df2,
-  target_cols = c("f1","f2"),
+  target_cols = c("f1", "f2"),
   strata = "batch",
   impute_method = "half-min-value"
 )
