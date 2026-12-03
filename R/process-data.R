@@ -20,9 +20,14 @@
 #' @param imputation A logical flag indicating whether imputation should be performed. Default is \code{FALSE}.
 #' @param imputation_method A string specifying the method to use for imputation. Options include \code{"LOD"}, \code{"1/5th"}, \code{"KNN"}, \code{"PPCA"}, \code{"median"}, \code{"mean"}, \code{"RF"}, and \code{"LCMD"}.
 #' @param col_LOD A string specifying the column name in \code{data_meta_features} that contains the limit of detection (LOD) values, required if \code{imputation_method} is \code{"LOD"}.
+#' @param knn_k Positive integer number of nearest neighboring features forwarded to [impute_data()] when \code{imputation_method = "KNN"}. Default is \code{10L}.
+#' @param lcmd_log_transform Character string (\code{"auto"}, \code{"always"}, or \code{"never"}) forwarded to [impute_data()] when \code{imputation_method = "LCMD"}. Default is \code{"auto"}.
+#' @param rf_n_cores Positive integer number of CPU cores forwarded to [impute_data()] when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).
 #' @param transformation A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.
 #' @param transformation_method A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.
 #' @param outlier A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.
+#' @param scale_pca Logical; forwarded to [outlier_pca_lof()] when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.
+#' @param outlier_before_transformation Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).
 #' @param plate_correction Logical; if \code{TRUE}, performs linear mixed-model
 #'   plate/batch correction via [normalization_residualMixedModels()]. For each
 #'   feature \code{Y}, fits \code{Y ~ fixed_to_keep + fixed_to_remove + (1 | random)}
@@ -90,11 +95,18 @@ process_data <- function(
     exclusion_extreme_feature = FALSE, missing_pct_feature = NULL,
     exclusion_extreme_sample = FALSE, missing_pct_sample = NULL,
     imputation = FALSE, imputation_method = NULL, col_LOD = NULL,
+    knn_k = 10L, lcmd_log_transform = c("auto", "always", "never"), rf_n_cores = 1L,
     transformation = FALSE, transformation_method = NULL,
-    outlier = FALSE,
+    outlier = FALSE, scale_pca = TRUE, outlier_before_transformation = FALSE,
     plate_correction = FALSE, cols_listRandom = NULL, cols_listFixedToKeep = NULL, cols_listFixedToRemove = NULL, col_HeteroSked = NULL,
     centre_scale = FALSE,
     case_control = FALSE, col_case_control = NULL, col_case_status = NULL) {
+  if (!is.logical(scale_pca) || length(scale_pca) != 1L || is.na(scale_pca)) {
+    stop("`scale_pca` must be a single non-missing logical value (TRUE or FALSE).")
+  }
+  if (!is.logical(outlier_before_transformation) || length(outlier_before_transformation) != 1L || is.na(outlier_before_transformation)) {
+    stop("`outlier_before_transformation` must be a single non-missing logical value (TRUE or FALSE).")
+  }
   # df and VAR checks ====
   ## Check if specified columns exist in the data frames
   OmicsProcessing::data_check(
@@ -171,8 +183,31 @@ process_data <- function(
       df_meta_features = df_meta_features,
       imputation_method = imputation_method,
       col_LOD = col_LOD,
-      col_features = col_features
+      col_features = col_features,
+      knn_k = knn_k,
+      lcmd_log_transform = lcmd_log_transform,
+      rf_n_cores = rf_n_cores
     )
+  }
+
+  plot_samples_outlier <- NULL
+  plot_samples_outlier_pc1_pc2 <- NULL
+  id_samples_outlier <- NULL
+
+  run_outlier_step <- function(df_in) {
+    list_outliers <- OmicsProcessing::outlier_pca_lof(df = df_in, scale_pca = scale_pca)
+    if (is.null(list_outliers$id_samples_outlier)) {
+      LABEL_outlier <<- "FALSE"
+    }
+    plot_samples_outlier <<- list_outliers$plot_samples_outlier
+    plot_samples_outlier_pc1_pc2 <<- list_outliers$plot_samples_outlier_pc1_pc2
+    id_samples_outlier <<- list_outliers$id_samples_outlier
+    list_outliers$df
+  }
+
+  # sample outlier exclusion (before transformation if requested) ====
+  if (outlier && isTRUE(outlier_before_transformation)) {
+    df <- run_outlier_step(df)
   }
 
   # transformation ====
@@ -187,18 +222,9 @@ process_data <- function(
     LABEL_centre_scale <- list_transformation$centre_scale
   }
 
-  # sample outlier exclusion ====
-  if (outlier) {
-    list_outliers <- OmicsProcessing::outlier_pca_lof(df = df)
-
-    df <- list_outliers$df
-    plot_samples_outlier <- list_outliers$plot_samples_outlier
-    plot_samples_outlier_pc1_pc2 <- list_outliers$plot_samples_outlier_pc1_pc2
-    id_samples_outlier <- list_outliers$id_samples_outlier
-  } else {
-    plot_samples_outlier <- NULL
-    plot_samples_outlier_pc1_pc2 <- NULL
-    id_samples_outlier <- NULL
+  # sample outlier exclusion (default: after transformation) ====
+  if (outlier && !isTRUE(outlier_before_transformation)) {
+    df <- run_outlier_step(df)
   }
 
   # case-control data ====

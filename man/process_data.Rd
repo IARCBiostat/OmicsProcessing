@@ -20,9 +20,14 @@ process_data(
   imputation = FALSE,
   imputation_method = NULL,
   col_LOD = NULL,
+  knn_k = 10L,
+  lcmd_log_transform = c("auto", "always", "never"),
+  rf_n_cores = 1L,
   transformation = FALSE,
   transformation_method = NULL,
   outlier = FALSE,
+  scale_pca = TRUE,
+  outlier_before_transformation = FALSE,
   plate_correction = FALSE,
   cols_listRandom = NULL,
   cols_listFixedToKeep = NULL,
@@ -65,11 +70,21 @@ process_data(
 
 \item{col_LOD}{A string specifying the column name in \code{data_meta_features} that contains the limit of detection (LOD) values, required if \code{imputation_method} is \code{"LOD"}.}
 
+\item{knn_k}{Positive integer number of nearest neighboring features forwarded to \code{\link{impute_data}} when \code{imputation_method = "KNN"}. Default is \code{10L}.}
+
+\item{lcmd_log_transform}{Character string (\code{"auto"}, \code{"always"}, or \code{"never"}) forwarded to \code{\link{impute_data}} when \code{imputation_method = "LCMD"}. Default is \code{"auto"}.}
+
+\item{rf_n_cores}{Positive integer number of CPU cores forwarded to \code{\link{impute_data}} when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).}
+
 \item{transformation}{A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.}
 
 \item{transformation_method}{A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.}
 
 \item{outlier}{A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.}
+
+\item{scale_pca}{Logical; forwarded to \code{\link{outlier_pca_lof}} when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.}
+
+\item{outlier_before_transformation}{Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).}
 
 \item{plate_correction}{Logical; if \code{TRUE}, performs linear mixed-model
 plate/batch correction via \code{\link[=normalization_residualMixedModels]{normalization_residualMixedModels()}}. For each
