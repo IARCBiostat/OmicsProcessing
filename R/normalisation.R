@@ -131,19 +131,24 @@ FUNnormalization_residualMixedModels <- function(df,
                                                  HeteroSked,
                                                  i) {
 
+  if (is.null(listRandom) || length(listRandom) == 0L) {
+    stop("`listRandom` must specify at least one random-effect column.")
+  }
+
   listFixedInit <- c(listFixedToKeep, listFixedToRemove)
   listFixed <- if (is.null(listFixedInit)) "1" else listFixedInit
   y <- df$Y
 
   # Prepare data for model fitting
-  df_lmer0 <- cbind.data.frame(y = y, df[, c(listRandom, listFixedInit)])
-  colnames(df_lmer0)[-1] <- c(listRandom, listFixedInit)
+  model_cols <- unique(c(listRandom, listFixedInit))
+  df_lmer0 <- cbind.data.frame(y = y, df[, model_cols, drop = FALSE])
+  colnames(df_lmer0)[-1] <- model_cols
   indNoNAs <- which(rowSums(is.na(df_lmer0)) == 0)
-  df_lmer <- df_lmer0[indNoNAs, ]
-  Y1 <- rep(NA, length(y))
+  df_lmer <- df_lmer0[indNoNAs, , drop = FALSE]
+  Y1 <- rep(NA_real_, length(y))
 
   if (!is.null(listFixedToKeep)) {
-    df_temp <- data.frame(df_lmer[, listFixedToKeep])
+    df_temp <- data.frame(df_lmer[, listFixedToKeep, drop = FALSE])
     colnames(df_temp) <- listFixedToKeep
     XFixedToKeep <- stats::model.matrix(~ ., data = df_temp)
   }
@@ -158,9 +163,11 @@ FUNnormalization_residualMixedModels <- function(df,
 
     if (!is.null(tochecklmer)) {
       if (!is.null(listFixedToKeep)) {
-        Y1[indNoNAs] <- XFixedToKeep %*% matrix(lme4::fixef(tochecklmer)[names(lme4::fixef(tochecklmer)) %in% colnames(XFixedToKeep)], ncol = 1) + stats::resid(tochecklmer)
+        fe <- lme4::fixef(tochecklmer)
+        keep_terms <- intersect(colnames(XFixedToKeep), names(fe))
+        Y1[indNoNAs] <- as.numeric(XFixedToKeep[, keep_terms, drop = FALSE] %*% matrix(fe[keep_terms], ncol = 1)) + stats::resid(tochecklmer)
       } else {
-        Y1[indNoNAs] <- mean(y) + stats::resid(tochecklmer)
+        Y1[indNoNAs] <- mean(df_lmer$y) + stats::resid(tochecklmer)
       }
 
       # Check for collinearity (VIF requires at least 2 fixed-effect terms)
@@ -195,10 +202,12 @@ FUNnormalization_residualMixedModels <- function(df,
     if (!is.null(tochecklme)) {
       forrescale <- stats::sd(stats::residuals(tochecklme, type = "pearson")) / stats::sd(stats::residuals(tochecklme))
       if (!is.null(listFixedToKeep)) {
-        Y1[indNoNAs] <- XFixedToKeep %*% matrix(nlme::fixed.effects(tochecklme)[names(nlme::fixed.effects(tochecklme)) %in% colnames(XFixedToKeep)], ncol = 1) +
+        fe <- nlme::fixed.effects(tochecklme)
+        keep_terms <- intersect(colnames(XFixedToKeep), names(fe))
+        Y1[indNoNAs] <- as.numeric(XFixedToKeep[, keep_terms, drop = FALSE] %*% matrix(fe[keep_terms], ncol = 1)) +
           stats::residuals(tochecklme, type = "pearson") / forrescale
       } else {
-        Y1[indNoNAs] <- mean(y) + stats::residuals(tochecklme, type = "pearson") / forrescale
+        Y1[indNoNAs] <- mean(df_lmer$y) + stats::residuals(tochecklme, type = "pearson") / forrescale
       }
 
       # Check for collinearity (VIF requires at least 2 fixed-effect terms)
