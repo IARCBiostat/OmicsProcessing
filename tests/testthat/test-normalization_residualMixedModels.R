@@ -81,3 +81,34 @@ test_that("normalization_residualMixedModels prints VIF when >= 2 fixed effects 
   expect_true(any(grepl("Collinearity \\(VIF\\)", printed)))
   expect_equal(nrow(out), nrow(inp$data_features))
 })
+
+test_that("FUNnormalization_residualMixedModels handles NA in Y when listFixedToKeep is NULL", {
+  set.seed(1)
+  df_mm <- data.frame(
+    Y = c(NA_real_, rnorm(59, mean = 10)),
+    batch = factor(rep(paste0("B", 1:4), each = 15)),
+    x1 = rnorm(60)
+  )
+
+  out_lme4 <- FUNnormalization_residualMixedModels(
+    df = df_mm,
+    listRandom = "batch",
+    listFixedToKeep = NULL,
+    listFixedToRemove = "x1",
+    HeteroSked = NULL,
+    i = "f1"
+  )
+  expect_true(is.na(out_lme4[1]))
+  expect_false(anyNA(out_lme4[-1]))
+
+  out_nlme <- FUNnormalization_residualMixedModels(
+    df = df_mm,
+    listRandom = "batch",
+    listFixedToKeep = NULL,
+    listFixedToRemove = "x1",
+    HeteroSked = "batch",
+    i = "f1"
+  )
+  expect_true(is.na(out_nlme[1]))
+  expect_false(anyNA(out_nlme[-1]))
+})
