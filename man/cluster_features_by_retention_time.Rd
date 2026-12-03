@@ -12,7 +12,8 @@ cluster_features_by_retention_time(
   method = c("correlations", "scores"),
   scores = NULL,
   cut_height = 0.26,
-  corr_thresh = 0.75
+  corr_thresh = 0.75,
+  fit_subset = NULL
 )
 }
 \arguments{
@@ -47,9 +48,19 @@ when \code{method = "correlations"}. Defaults to \code{0.26}.}
 
 \item{corr_thresh}{Numeric correlation threshold in \code{[0, 1]} used for
 size-2 pairs and subclustering. Defaults to \code{0.75}.}
+
+\item{fit_subset}{Optional logical vector of length \code{nrow(df)} (with no
+\code{NA}s among non-QC rows) specifying which rows are used to fit correlation
+subclusters and projection weights/loadings (e.g., \code{df$case_status == 0}
+to freeze clustering on controls only in nested case-control designs). QC rows
+(\code{is_qc = TRUE}) are always excluded from fitting (so \code{NA} entries on
+QC rows, such as missing \code{case_status} on pooled QCs, are ignored). When
+provided, the frozen \code{cluster_model} fitted on \code{!is_qc & fit_subset}
+is projected onto all non-QC rows via \code{\link{apply_feature_clusters}}.
+Defaults to \code{NULL} (fit on all non-QC rows).}
 }
 \value{
-A list with two elements:
+A list with three elements:
 
 \describe{
 \item{\code{clustered_df}}{
@@ -66,6 +77,12 @@ may contain synthetic features created by
 A named list mapping each representative feature (original or
 synthetic) to the character vector of feature names that it
 represents within its retention-time cluster.
+}
+\item{\code{cluster_model}}{
+An object of class \code{"omics_feature_cluster_model"} storing the frozen
+cluster definitions and linear projection coefficients fitted on
+\code{!is_qc & fit_subset}, which can be applied to new or full cohorts using
+\code{\link{apply_feature_clusters}}.
 }
 }
 }
@@ -144,6 +161,7 @@ res_corr <- cluster_features_by_retention_time(
 
 }
 \seealso{
+\code{\link{apply_feature_clusters}},
 \code{\link{resolve_target_cols}},
 \code{\link{parse_mass_rt}},
 \code{\link{get_features_representatives_based_on_scores}},

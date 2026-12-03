@@ -41,9 +41,20 @@
 #' @param corr_thresh
 #'   Numeric correlation threshold in \code{[0, 1]} used for size-2 pairs and
 #'   subclustering. Defaults to \code{0.75}.
+#' @param fit_subset
+#'   Optional logical vector of length \code{nrow(df)} (with no \code{NA}s
+#'   among non-QC rows) specifying which rows are used to fit correlation
+#'   subclusters and projection weights/loadings (e.g., \code{df$case_status == 0}
+#'   to freeze clustering on controls only in nested case-control designs). QC
+#'   rows (\code{is_qc = TRUE}) are always excluded from fitting (so \code{NA}
+#'   entries on QC rows, such as missing \code{case_status} on pooled QCs, are
+#'   ignored). When provided, the frozen \code{cluster_model} fitted on
+#'   \code{!is_qc & fit_subset} is projected onto all non-QC rows via
+#'   \code{\link{apply_feature_clusters}}. Defaults to \code{NULL} (fit on all
+#'   non-QC rows).
 #'
 #' @return
-#'   A list with two elements:
+#'   A list with three elements:
 #'
 #'   \describe{
 #'     \item{\code{clustered_df}}{
@@ -60,6 +71,12 @@
 #'       A named list mapping each representative feature (original or
 #'       synthetic) to the character vector of feature names that it
 #'       represents within its retention-time cluster.
+#'     }
+#'     \item{\code{cluster_model}}{
+#'       An object of class \code{"omics_feature_cluster_model"} storing the
+#'       frozen cluster definitions and linear projection coefficients fitted
+#'       on \code{!is_qc & fit_subset}, which can be applied to new or full
+#'       cohorts using \code{\link{apply_feature_clusters}}.
 #'     }
 #'   }
 #'
@@ -87,6 +104,7 @@
 #' }
 #'
 #' @seealso
+#'   \code{\link{apply_feature_clusters}},
 #'   \code{\link{resolve_target_cols}},
 #'   \code{\link{parse_mass_rt}},
 #'   \code{\link{get_features_representatives_based_on_scores}},
@@ -141,7 +159,8 @@ cluster_features_by_retention_time <- function(
     method = c("correlations", "scores"),
     scores = NULL,
     cut_height = 0.26,
-    corr_thresh = 0.75) {
+    corr_thresh = 0.75,
+    fit_subset = NULL) {
   method <- match.arg(method)
 
   if (is.null(is_qc)) {
@@ -149,6 +168,11 @@ cluster_features_by_retention_time <- function(
   }
   if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
     stop("`is_qc` must be a logical vector with length nrow(df) and no missing values.")
+  }
+  if (!is.null(fit_subset)) {
+    if (!is.logical(fit_subset) || length(fit_subset) != nrow(df) || anyNA(fit_subset[!is_qc])) {
+      stop("`fit_subset` must be NULL or a logical vector with length nrow(df) and no missing values among non-QC rows.")
+    }
   }
   if (!is.numeric(rt_height) || length(rt_height) != 1L || is.na(rt_height) || !is.finite(rt_height) || rt_height < 0) {
     stop("`rt_height` must be a single non-negative finite numeric value.")
@@ -162,8 +186,13 @@ cluster_features_by_retention_time <- function(
     }
   }
 
-  # 1) Exclude QC rows for all downstream computations + output
+  # 1) Exclude QC rows from output; fit on (!is_qc & fit_subset)
   df_use <- df[!is_qc, , drop = FALSE]
+  fit_mask <- if (is.null(fit_subset)) !is_qc else (!is_qc & !is.na(fit_subset) & fit_subset)
+  if (sum(fit_mask) < 3L) {
+    stop("At least 3 non-QC rows must be included in `fit_subset` to fit feature clusters.")
+  }
+  df_fit <- df[fit_mask, , drop = FALSE]
 
   target_cols <- resolve_target_cols(df_use, target_cols)
 
@@ -220,41 +249,123 @@ cluster_features_by_retention_time <- function(
 
   if (method == "scores") {
     representatives <- get_features_representatives_based_on_scores(
-      df_use,
+      df_fit,
       cluster_feature_list,
       corr_thresh = corr_thresh,
       scores
     )
-    clustered_df <- df_use[, representatives$representatives, drop = FALSE]
     representatives_map <- representatives$representatives_map
+    components <- lapply(representatives$representatives, function(rep_nm) {
+      list(type = "passthrough", name = rep_nm, members = rep_nm)
+    })
   }
 
   if (method == "correlations") {
-    results <- cluster_features_based_on_correlations(
-      df_use,
+    fit_res <- fit_correlation_clusters(
+      df_fit,
       cluster_feature_list,
       cut_height = cut_height,
       corr_thresh = corr_thresh
     )
-    clustered_df <- results$clustered_df
-    representatives_map <- results$representatives_map
+    representatives_map <- fit_res$representatives_map
+    components <- fit_res$components
   }
 
-  # 2) Attach all non-target columns back onto clustered_df
-  other_cols <- setdiff(names(df_use), target_cols)
-  if (length(other_cols) > 0L) {
-    clustered_df <- cbind(
-      df_use[, other_cols, drop = FALSE],
-      clustered_df
-    )
-  }
+  cluster_model <- structure(
+    list(
+      method = method,
+      target_cols = target_cols,
+      rt_height = rt_height,
+      cut_height = cut_height,
+      corr_thresh = corr_thresh,
+      representatives_map = representatives_map,
+      components = components
+    ),
+    class = "omics_feature_cluster_model"
+  )
+
+  # 2) Project frozen model onto all non-QC rows (attaching non-target columns unchanged)
+  clustered_df <- apply_feature_clusters(df_use, cluster_model)
 
   return(
     list(
       clustered_df = clustered_df,
-      representatives_map = representatives_map
+      representatives_map = representatives_map,
+      cluster_model = cluster_model
     )
   )
+}
+
+#' Apply a Frozen Feature Clustering Model to a Data Frame
+#'
+#' Applies a pre-fitted \code{"omics_feature_cluster_model"} returned in the
+#' \code{$cluster_model} element of \code{\link{cluster_features_by_retention_time}}
+#' to a data frame (for example, projecting control-fitted clusters and PCA /
+#' weighted-mean loadings onto the full cohort or an independent validation set
+#' without refitting).
+#'
+#' @param df A data.frame or tibble containing all columns listed in
+#'   \code{cluster_model$target_cols}.
+#' @param cluster_model An object of class \code{"omics_feature_cluster_model"}
+#'   returned by \code{\link{cluster_features_by_retention_time}}.
+#' @param is_qc Optional logical vector of length \code{nrow(df)} (no \code{NA}s)
+#'   marking QC rows to exclude from the output. When \code{NULL} (default), all
+#'   rows of \code{df} are retained and projected.
+#'
+#' @return A data.frame with non-target columns preserved unchanged followed by
+#'   the projected representative/synthetic feature columns defined in
+#'   \code{cluster_model}.
+#'
+#' @seealso \code{\link{cluster_features_by_retention_time}}
+#' @export
+apply_feature_clusters <- function(df, cluster_model, is_qc = NULL) {
+  if (!inherits(cluster_model, "omics_feature_cluster_model")) {
+    stop("`cluster_model` must be an 'omics_feature_cluster_model' object returned by `cluster_features_by_retention_time()`.")
+  }
+  if (!is.null(is_qc)) {
+    if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
+      stop("`is_qc` must be NULL or a logical vector with length nrow(df) and no missing values.")
+    }
+    df <- df[!is_qc, , drop = FALSE]
+  }
+
+  missing_cols <- setdiff(cluster_model$target_cols, colnames(df))
+  if (length(missing_cols) > 0L) {
+    stop(
+      "`df` is missing required feature column(s) from `cluster_model`: ",
+      paste(missing_cols[seq_len(min(5L, length(missing_cols)))], collapse = ", "),
+      "."
+    )
+  }
+
+  proj_cols <- vector("list", length(cluster_model$components))
+  proj_names <- character(length(cluster_model$components))
+
+  for (idx in seq_along(cluster_model$components)) {
+    comp <- cluster_model$components[[idx]]
+    proj_names[idx] <- comp$name
+    if (identical(comp$type, "passthrough")) {
+      proj_cols[[idx]] <- df[[comp$members[1L]]]
+    } else if (identical(comp$type, "linear")) {
+      x_mat <- as.matrix(df[, comp$members, drop = FALSE])
+      proj_cols[[idx]] <- as.numeric(comp$intercept + x_mat %*% comp$weights)
+    } else {
+      stop("Unknown component type in `cluster_model`: ", comp$type)
+    }
+  }
+
+  names(proj_cols) <- proj_names
+  feat_df <- as.data.frame(proj_cols, check.names = FALSE, stringsAsFactors = FALSE)
+  rownames(feat_df) <- rownames(df)
+
+  other_cols <- setdiff(names(df), cluster_model$target_cols)
+  if (length(other_cols) > 0L) {
+    out_df <- cbind(df[, other_cols, drop = FALSE], feat_df)
+  } else {
+    out_df <- feat_df
+  }
+  rownames(out_df) <- rownames(df)
+  out_df
 }
 
 
@@ -683,11 +794,11 @@ get_features_representatives_based_on_scores <- function(
 #' res$representatives_map
 #'
 #' @export
-cluster_features_based_on_correlations <- function(
-    df,
-    cluster_feature_list,
-    cut_height = 0.26,
-    corr_thresh = 0.75) {
+#' @noRd
+fit_correlation_clusters <- function(df,
+                                     cluster_feature_list,
+                                     cut_height = 0.26,
+                                     corr_thresh = 0.75) {
   `%>%` <- dplyr::`%>%`
 
   if (!is.numeric(cut_height) || length(cut_height) != 1L || is.na(cut_height) || !is.finite(cut_height) || cut_height < 0) {
@@ -698,7 +809,7 @@ cluster_features_based_on_correlations <- function(
   }
 
   representatives_map <- vector("list")
-  clustered_df <- tibble::new_tibble(list(), nrow = nrow(df))
+  components <- list()
   synthetic_feature_count <- 1L
 
   for (i in seq_along(cluster_feature_list)) {
@@ -706,7 +817,11 @@ cluster_features_based_on_correlations <- function(
 
     if (length(cluster) == 1L) {
       rep_feature <- cluster[1L]
-      clustered_df <- cbind(clustered_df, df[rep_feature])
+      components[[length(components) + 1L]] <- list(
+        type = "passthrough",
+        name = rep_feature,
+        members = rep_feature
+      )
     } else if (length(cluster) == 2L) {
       feature_df <- df %>%
         dplyr::select(dplyr::all_of(cluster))
@@ -720,23 +835,31 @@ cluster_features_based_on_correlations <- function(
           graph = FALSE
         )
 
-        loadings <- pca_res$var$cor /
-          sqrt(pca_res$eig[1, 1])
+        loadings <- as.numeric(pca_res$var$cor / sqrt(pca_res$eig[1, 1]))
+        representative <- as.numeric(as.matrix(feature_df) %*% loadings)
 
-        representative <- as.matrix(feature_df) %*% loadings
-
-        cor_dir <- suppressWarnings(stats::cor(cbind(representative, feature_df))[1, 2])
+        cor_dir <- suppressWarnings(stats::cor(representative, feature_df[[1L]]))
         orient_sign <- if (is.na(cor_dir) || cor_dir >= 0) 1 else -1
-        representative <- as.data.frame(representative * orient_sign)
 
         synth_feat_name <- paste0("SynthFeat@", synthetic_feature_count)
         synthetic_feature_count <- synthetic_feature_count + 1L
-        names(representative) <- synth_feat_name
 
-        clustered_df <- cbind(clustered_df, representative)
+        components[[length(components) + 1L]] <- list(
+          type = "linear",
+          name = synth_feat_name,
+          members = cluster,
+          intercept = 0,
+          weights = loadings * orient_sign
+        )
         representatives_map[[synth_feat_name]] <- cluster
       } else {
-        clustered_df <- cbind(clustered_df, feature_df)
+        for (nm in cluster) {
+          components[[length(components) + 1L]] <- list(
+            type = "passthrough",
+            name = nm,
+            members = nm
+          )
+        }
       }
     } else {
       feature_matrix <- df %>%
@@ -769,7 +892,11 @@ cluster_features_based_on_correlations <- function(
         cluster_k <- unique_compounds_tmp[[k]]
         if (length(cluster_k) == 1L) {
           rep_feature <- cluster_k[1L]
-          clustered_df <- cbind(clustered_df, df[rep_feature])
+          components[[length(components) + 1L]] <- list(
+            type = "passthrough",
+            name = rep_feature,
+            members = rep_feature
+          )
         } else {
           first_feature <- cluster_k[1L]
           tmp_cor <- suppressWarnings(stats::cor(
@@ -777,19 +904,65 @@ cluster_features_based_on_correlations <- function(
             partition$scores[, k]
           ))
           orient_sign <- if (is.na(tmp_cor) || tmp_cor >= 0) 1 else -1
-          synth_col <- data.frame(val = as.numeric(partition$scores[, k]) * orient_sign)
+
+          cf <- partition$coef[[k]]
+          intercept_k <- as.numeric(cf[1L, 1L]) * orient_sign
+          weights_k <- as.numeric(cf[-1L, 1L]) * orient_sign
+
           synth_feat_name <- paste0("SynthFeat@", synthetic_feature_count)
           synthetic_feature_count <- synthetic_feature_count + 1L
-          names(synth_col) <- synth_feat_name
-          clustered_df <- cbind(clustered_df, synth_col)
+
+          components[[length(components) + 1L]] <- list(
+            type = "linear",
+            name = synth_feat_name,
+            members = cluster_k,
+            intercept = intercept_k,
+            weights = weights_k
+          )
           representatives_map[[synth_feat_name]] <- cluster_k
         }
       }
     }
   }
 
+  list(
+    representatives_map = representatives_map,
+    components = components
+  )
+}
+
+cluster_features_based_on_correlations <- function(
+    df,
+    cluster_feature_list,
+    cut_height = 0.26,
+    corr_thresh = 0.75) {
+  fit_res <- fit_correlation_clusters(
+    df = df,
+    cluster_feature_list = cluster_feature_list,
+    cut_height = cut_height,
+    corr_thresh = corr_thresh
+  )
+
+  all_members <- unique(unlist(cluster_feature_list, use.names = FALSE))
+  model_tmp <- structure(
+    list(
+      method = "correlations",
+      target_cols = all_members,
+      rt_height = NA_real_,
+      cut_height = cut_height,
+      corr_thresh = corr_thresh,
+      representatives_map = fit_res$representatives_map,
+      components = fit_res$components
+    ),
+    class = "omics_feature_cluster_model"
+  )
+
+  # Keep only projected feature columns (matching prior tibble return contract)
+  projected <- apply_feature_clusters(df[, all_members, drop = FALSE], model_tmp)
+  clustered_df <- tibble::as_tibble(projected)
+
   return(list(
     clustered_df = clustered_df,
-    representatives_map = representatives_map
+    representatives_map = fit_res$representatives_map
   ))
 }
