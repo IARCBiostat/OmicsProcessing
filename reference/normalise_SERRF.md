@@ -25,7 +25,7 @@ normalise_SERRF(
 - target_cols:
 
   Feature columns to normalize (character vector or selector passed to
-  `resolve_target_cols`).
+  `resolve_target_cols`). At least 2 features are required.
 
 - is_qc:
 
@@ -41,6 +41,9 @@ normalise_SERRF(
 - num_screen_SERRF:
 
   Number of correlated features to use in model fitting. Default is 10.
+  Must be a single positive integer. If it exceeds the number of
+  available predictor features (`length(target_cols) - 1`), it is capped
+  to that number with a warning.
 
 - seed:
 

@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -184,10 +184,11 @@ samples are treated as one batch. If supplied, it is coerced to a factor
 SERRF model.</li>
 <li>All <code>target_cols</code> must be numeric and <strong>contain no
 NA values</strong> (impute beforehand).</li>
-<li>Ensure the number of target features exceeds
-<code>num_screen_SERRF</code> (default <code>10</code>), or lower
-<code>num_screen_SERRF</code> accordingly when testing on a small
-feature subset.</li>
+<li>At least 2 target features are required. If
+<code>num_screen_SERRF</code> (default <code>10</code>) exceeds the
+number of other target features, it is capped to that number with a
+warning; lower it explicitly when testing on a small feature subset to
+avoid the warning.</li>
 </ul>
 </div>
 <div class="section level3">
