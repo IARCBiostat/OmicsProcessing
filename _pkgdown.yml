@@ -10,7 +10,7 @@ home:
 
 navbar:
   structure:
-    left: [pipeline, modules, reference, contributing]
+    left: [pipeline, modules, reference, news, contributing]
   components:
     pipeline:
       text: Pipeline

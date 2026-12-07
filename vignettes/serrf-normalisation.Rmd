@@ -105,9 +105,10 @@ supply a logical `is_qc` flag for each row. See the reference:
   every batch has enough QC samples for the SERRF model.
 - All `target_cols` must be numeric and **contain no NA values** (impute
   beforehand).
-- Ensure the number of target features exceeds `num_screen_SERRF`
-  (default `10`), or lower `num_screen_SERRF` accordingly when testing on
-  a small feature subset.
+- At least 2 target features are required. If `num_screen_SERRF`
+  (default `10`) exceeds the number of other target features, it is
+  capped to that number with a warning; lower it explicitly when testing
+  on a small feature subset to avoid the warning.
 
 ### Tuning and tips
 

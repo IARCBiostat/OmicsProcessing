@@ -16,7 +16,7 @@ normalise_SERRF(
 \arguments{
 \item{df}{A data frame or tibble.}
 
-\item{target_cols}{Feature columns to normalize (character vector or selector passed to \code{resolve_target_cols}).}
+\item{target_cols}{Feature columns to normalize (character vector or selector passed to \code{resolve_target_cols}). At least 2 features are required.}
 
 \item{is_qc}{Logical vector indicating which rows are QC samples. Must be the same length as the number of rows in \code{df}.}
 
@@ -24,7 +24,9 @@ normalise_SERRF(
 single-level strata is created so all samples are treated as one batch. When
 provided, the column must exist in \code{df} with no NA values.}
 
-\item{num_screen_SERRF}{Number of correlated features to use in model fitting. Default is 10.}
+\item{num_screen_SERRF}{Number of correlated features to use in model fitting. Default is 10.
+Must be a single positive integer. If it exceeds the number of available predictor
+features (\code{length(target_cols) - 1}), it is capped to that number with a warning.}
 
 \item{seed}{Set a random number generator seed, default 0.}
 }
