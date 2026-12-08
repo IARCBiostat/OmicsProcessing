@@ -5,17 +5,18 @@
 \alias{example_proteomics}
 \title{Synthetic Olink-style proteomics dataset (case-cohort)}
 \format{
-A data frame with 210 rows and 48 variables:
-\describe{
-\item{sample_id}{Character sample identifier (\code{"PROT_001"}--\code{"PROT_210"}).}
-\item{subcohort}{Logical indicator for membership in the random subcohort (\code{140} \code{TRUE}, \code{70} \code{FALSE}).}
-\item{case_status}{Integer incident case indicator (\code{90} cases total: \code{20} inside the subcohort and \code{70} outside; \code{120} non-cases).}
-\item{batch}{Factor with 3 levels (\code{"Batch1"}--\code{"Batch3"}).}
-\item{plate}{Factor with 6 levels (\code{"Plate1"}--\code{"Plate6"}, two plates per batch).}
-\item{center}{Factor study centre (\code{"C1"}--\code{"C3"}).}
-\item{sex}{Factor (\code{"F"}, \code{"M"}).}
-\item{age}{Numeric age in years.}
-\item{UniProt columns}{40 numeric Olink NPX-scale protein columns named by UniProt accession (e.g., \code{P01375}, \code{P05231}), including high-missingness proteins (>55\% NA), left-censored below-LOD missingness, plate/batch shifts, and 3 injected sample outliers.}
+A data frame with 210 rows and 48 variables (8 metadata columns and
+40 UniProt protein columns):
+\itemize{
+\item \code{sample_id}: Character sample identifier (\code{"PROT_001"}--\code{"PROT_210"}).
+\item \code{subcohort}: Logical indicator for membership in the random subcohort (\code{140} \code{TRUE}, \code{70} \code{FALSE}).
+\item \code{case_status}: Integer incident case indicator (\code{90} cases total: \code{20} inside the subcohort and \code{70} outside; \code{120} non-cases).
+\item \code{batch}: Factor with 3 levels (\code{"Batch1"}--\code{"Batch3"}).
+\item \code{plate}: Factor with 6 levels (\code{"Plate1"}--\code{"Plate6"}, two plates per batch).
+\item \code{center}: Factor study centre (\code{"C1"}--\code{"C3"}).
+\item \code{sex}: Factor (\code{"F"}, \code{"M"}).
+\item \code{age}: Numeric age in years.
+\item UniProt columns: 40 numeric Olink NPX-scale protein columns named by UniProt accession (e.g., \code{P01375}, \code{P05231}), including high-missingness proteins (>55\% NA), left-censored below-LOD missingness, plate/batch shifts, and 3 injected sample outliers.
 }
 }
 \usage{
