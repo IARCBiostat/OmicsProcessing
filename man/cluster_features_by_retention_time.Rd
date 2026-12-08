@@ -9,10 +9,13 @@ cluster_features_by_retention_time(
   target_cols = NULL,
   is_qc = NULL,
   rt_height = 0.07,
-  method = c("correlations", "scores"),
+  method = c("correlations", "scores", "weighted_mean"),
   scores = NULL,
-  cut_height = NULL,
-  corr_thresh = NULL
+  cut_height = 0.26,
+  corr_thresh = 0.75,
+  fit_subset = NULL,
+  feature_weights = NULL,
+  is_log = FALSE
 )
 }
 \arguments{
@@ -31,10 +34,11 @@ QC rows are excluded from clustering/summarisation and from the returned
 space. Smaller values create more clusters.}
 
 \item{method}{Character string indicating how to obtain a single representative per
-retention-time cluster. Either \code{"correlations"} or \code{"scores"}.
-With \code{"scores"}, one existing feature per cluster is selected based
-on pre-computed scores. With \code{"correlations"}, clusters are further
-processed using correlation-based summarisation.}
+retention-time subcluster: \code{"correlations"} (PCA / \pkg{ClustOfVar}
+synthetic PC1, default), \code{"scores"} (select the highest-scoring original
+feature per subcluster), or \code{"weighted_mean"} (intensity-weighted cluster
+mean \code{SpecFeat@*}, inspired by RAMClust \code{SpecData}, Broeckling et
+al., 2014).}
 
 \item{scores}{Named numeric vector of feature scores, required when
 \code{method = "scores"}. Names must coincide with \code{target_cols}.
@@ -43,15 +47,35 @@ the input correlation threshold. The feature with the highest score is
 selected as the representative of each subcluster.}
 
 \item{cut_height}{Numeric height used inside \code{cluster_features_based_on_correlations}
-when \code{method = "correlations"}. Passed on to that function's
-\code{cut_height} argument.}
+when \code{method = "correlations"}. Defaults to \code{0.26}.}
 
-\item{corr_thresh}{Numeric threshold used inside \code{cluster_features_based_on_correlations}
-when \code{method = "correlations"}. Passed on to that function's
-\code{corr_thresh} argument.}
+\item{corr_thresh}{Numeric correlation threshold in \code{[0, 1]} used for
+size-2 pairs and subclustering. Defaults to \code{0.75}.}
+
+\item{fit_subset}{Optional logical vector of length \code{nrow(df)} (with no
+\code{NA}s among non-QC rows) specifying which rows are used to fit correlation
+subclusters and projection weights/loadings (e.g., \code{df$case_status == 0}
+to freeze clustering on controls only in nested case-control designs). QC rows
+(\code{is_qc = TRUE}) are always excluded from fitting (so \code{NA} entries on
+QC rows, such as missing \code{case_status} on pooled QCs, are ignored). When
+provided, the frozen \code{cluster_model} fitted on \code{!is_qc & fit_subset}
+is projected onto all non-QC rows via \code{\link{apply_feature_clusters}}.
+Defaults to \code{NULL} (fit on all non-QC rows).}
+
+\item{feature_weights}{Optional named numeric vector of non-negative weights
+(names matching \code{target_cols}) used when \code{method = "weighted_mean"}
+(e.g., pre-normalisation mean raw intensities). If \code{NULL}, abundance
+weights are computed automatically from the fit subset (using \code{expm1()}
+when \code{is_log = TRUE}).}
+
+\item{is_log}{Logical scalar (default \code{FALSE}) used when
+\code{method = "weighted_mean"} and \code{feature_weights = NULL}. Set to
+\code{TRUE} for \code{log1p}-transformed inputs so abundance weights are
+derived on the back-transformed intensity scale (\code{expm1}) while
+aggregating features on the current log scale.}
 }
 \value{
-A list with two elements:
+A list with three elements:
 
 \describe{
 \item{\code{clustered_df}}{
@@ -68,6 +92,12 @@ may contain synthetic features created by
 A named list mapping each representative feature (original or
 synthetic) to the character vector of feature names that it
 represents within its retention-time cluster.
+}
+\item{\code{cluster_model}}{
+An object of class \code{"omics_feature_cluster_model"} storing the frozen
+cluster definitions and linear projection coefficients fitted on
+\code{!is_qc & fit_subset}, which can be applied to new or full cohorts using
+\code{\link{apply_feature_clusters}}.
 }
 }
 }
@@ -99,10 +129,21 @@ the supplied \code{scores}.
 \item If \code{method = "correlations"}, each retention-time
 cluster is passed as a feature list to
 \code{cluster_features_based_on_correlations()}, which may
-further split or summarise the cluster into synthetic variables
-based on correlations.
+further split or summarise the cluster into synthetic PC1 variables
+(\code{SynthFeat@*}) based on correlations.
+\item If \code{method = "weighted_mean"}, each retention-time cluster is
+subclustered at \code{h = 1 - corr_thresh} and each multi-feature subcluster is
+aggregated into an intensity-weighted cluster mean (\code{SpecFeat@*};
+Broeckling et al., 2014) that stays directly on the input intensity or log
+scale.
 }
 }
+}
+\references{
+Broeckling, C. D., Afsar, F. A., Neumann, S., Ben-Hur, A., & Prenni, J. E.
+(2014). RAMClust: A Novel Feature Clustering Method Enables Spectral-Matching-Based
+Annotation for Metabolomics Data. \emph{Analytical Chemistry}, 86(14),
+6812--6818. \url{https://doi.org/10.1021/ac501530d}
 }
 \examples{
 \dontrun{
@@ -146,6 +187,7 @@ res_corr <- cluster_features_by_retention_time(
 
 }
 \seealso{
+\code{\link{apply_feature_clusters}},
 \code{\link{resolve_target_cols}},
 \code{\link{parse_mass_rt}},
 \code{\link{get_features_representatives_based_on_scores}},

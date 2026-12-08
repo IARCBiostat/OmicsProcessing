@@ -2,6 +2,7 @@
 
 export("%>%")
 export(FUNnormalization_residualMixedModels)
+export(apply_feature_clusters)
 export(build_omics_synthetic)
 export(calculate_ICC)
 export(calculate_ICC_parallel)
