@@ -4,7 +4,7 @@
 \alias{outlier_pca_lof}
 \title{PCA-Based Outlier Detection Using LOF}
 \usage{
-outlier_pca_lof(df, return_ggplot = TRUE, verbose = TRUE)
+outlier_pca_lof(df, return_ggplot = TRUE, verbose = TRUE, scale_pca = TRUE)
 }
 \arguments{
 \item{df}{A data frame with samples in rows and features in columns.
@@ -14,22 +14,30 @@ Must not contain missing values.}
 standalone PC1 vs PC2 scatter plot highlighting outliers.}
 
 \item{verbose}{Logical; if \code{TRUE}, prints progress messages.}
+
+\item{scale_pca}{Logical; if \code{TRUE} (default), features are scaled to unit
+variance (\code{stats::prcomp(..., center = TRUE, scale. = TRUE)}) before PCA
+so high-intensity raw-scale features do not dominate the leading principal
+components. Any zero-variance (constant) columns are automatically dropped from
+PCA with a warning while being retained in the returned \code{df}. Set to
+\code{FALSE} only if features are already on a comparable variance scale and
+unscaled covariance PCA is explicitly desired.}
 }
 \value{
 A list with the following elements:
 \describe{
 \item{df}{Filtered data frame with outliers removed. If missing values
-are present, the original input is returned unchanged.}
+are present or detection is skipped, the original input is returned unchanged.}
 \item{plot_samples_outlier}{A \code{GGally::ggpairs} plot object showing PCA
 pairs coloured by LOF with outliers flagged as triangles, or \code{NULL} if
-\code{return_ggplot = FALSE}, fewer than 2 PCs are available, or missing
-values were found.}
+\code{return_ggplot = FALSE}, fewer than 2 PCs are available, or detection was
+skipped.}
 \item{plot_samples_outlier_pc1_pc2}{A \code{ggplot2} scatter plot of PC1 vs PC2
 coloured by LOF with outliers flagged as triangles and labelled by sample ID,
 or \code{NULL} if \code{return_ggplot = FALSE}, fewer than 2 PCs are available,
-or missing values were found.}
+or detection was skipped.}
 \item{id_samples_outlier}{A character vector of sample IDs (rownames)
-identified as outliers, or \code{NULL} if skipped.}
+identified as outliers, or \code{NULL} if skipped due to missing values.}
 }
 }
 \description{
@@ -39,6 +47,15 @@ returns a pair plot of up to the first 10 principal components and a
 standalone PC1 vs PC2 scatter plot, both coloured by LOF with outliers
 flagged by point shape (triangles). Samples detected as outliers are removed
 from the returned data.
+}
+\details{
+\code{bigutilsr::LOF()} evaluates local density using neighbourhood sizes
+\code{seq_k = c(4, 10, 30)} by default. When fewer than 31 samples are provided
+(\code{5 <= nrow(df) <= 30}), \code{seq_k} is restricted dynamically to values
+strictly smaller than \code{nrow(df)} so LOF does not fail with a
+nearest-neighbour error. Inputs with fewer than 5 samples (or with zero
+non-constant features when \code{scale_pca = TRUE}) cannot be scored with LOF
+and are returned unchanged with a warning.
 }
 \examples{
 \dontrun{

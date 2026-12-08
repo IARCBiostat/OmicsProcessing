@@ -1,14 +1,14 @@
 generate_test_df <- function(n = 40, na_frac = 0.1) {
   set.seed(123)
 
-  # Generate values between -4 and 4
+  # Generate strictly positive raw-scale values (appropriate for half-min)
   df <- data.frame(
-    A = runif(n, min = -1, max = 1),
-    B = runif(n, min = -1, max = 1),
-    C = runif(n, min = -1, max = 1),
-    D = runif(n, min = -1, max = 1),
-    E = runif(n, min = -1, max = 1),
-    F = runif(n, min = -1, max = 1),
+    A = runif(n, min = 1, max = 5),
+    B = runif(n, min = 1, max = 5),
+    C = runif(n, min = 1, max = 5),
+    D = runif(n, min = 1, max = 5),
+    E = runif(n, min = 1, max = 5),
+    F = runif(n, min = 1, max = 5),
     G = sample(letters, n, replace = TRUE) # non-numeric
   )
   rownames(df) <- paste0("sample_", seq_len(n))
@@ -60,7 +60,7 @@ test_that("remove_outliers works with regex column selection", {
   is_qc <- rep(FALSE, nrow(df))
   is_qc[35:40] <- TRUE
 
-  df[1, ] <- 4
+  df[1, ] <- 25
   result <- remove_outliers(
     df,
     target_cols = "^metab_",
@@ -80,8 +80,8 @@ test_that("remove_outliers works with all columns", {
   is_qc <- rep(FALSE, nrow(df))
   is_qc[35:40] <- TRUE
 
-  df[1, ] <- 4
-  df[5, ] <- -4
+  df[1, ] <- 25
+  df[5, ] <- 50
   result <- remove_outliers(
     df,
     target_cols = NULL,
@@ -98,7 +98,7 @@ test_that("remove_outliers works with all columns", {
 test_that("remove_outliers works without is_qc argument", {
   data <- generate_test_df(n = 40, na_frac = 0.2)
   df <- data$df
-  df[5, ] <- 4
+  df[5, ] <- 25
 
 
   result <- remove_outliers(
@@ -114,7 +114,7 @@ test_that("remove_outliers works without is_qc argument", {
 test_that("remove_outliers works without imputation", {
   data <- generate_test_df(n = 40, na_frac = 0)
   df <- data$df
-  df[5, ] <- 4
+  df[5, ] <- 25
 
   is_qc <- rep(FALSE, nrow(df))
   is_qc[35:40] <- TRUE
@@ -253,7 +253,7 @@ test_that("Stratification by column works and merges results", {
     target_cols = c("a", "b"),
     is_qc = is_qc,
     strata = "batch",
-    impute_method = "half-min-value",
+    impute_method = "median",
     return_ggplots = FALSE
   )
 
@@ -300,7 +300,7 @@ test_that("Non-target columns and NA restoration are handled consistently", {
     df,
     target_cols = c("a"),
     strata = NULL,
-    impute_method = "half-min-value",
+    impute_method = "median",
     restore_missing_values = TRUE
   )
   # meta should be preserved for retained rows
@@ -435,4 +435,111 @@ test_that("impute_with_half_min works across all numeric columns when cols is NU
   expect_equal(out$a, c(2, 1, 6))
   expect_equal(out$b, c(5, 10, 20))
   expect_equal(out$label, c("x", "y", "z"))
+})
+
+test_that("remove_outliers rejects NA entries in is_qc and invalid scale_pca", {
+  df <- data.frame(a = 1:10, b = 11:20, row.names = paste0("s", 1:10))
+  is_qc <- rep(FALSE, 10)
+  is_qc[3] <- NA
+
+  expect_error(
+    remove_outliers(df, target_cols = c("a", "b"), is_qc = is_qc),
+    "no missing values"
+  )
+  expect_error(
+    remove_outliers(df, target_cols = c("a", "b"), scale_pca = "yes"),
+    "`scale_pca` must be a single non-missing logical value"
+  )
+})
+
+test_that("remove_outliers supports impute_method = 'median' safely on negative/NPX-scale data", {
+  set.seed(404)
+  n <- 50
+  df <- data.frame(
+    npx1 = rnorm(n, mean = -3, sd = 0.8),
+    npx2 = rnorm(n, mean = -2, sd = 0.8),
+    npx3 = rnorm(n, mean = 0, sd = 0.8),
+    npx4 = rnorm(n, mean = 2, sd = 0.8),
+    row.names = sprintf("S_%02d", seq_len(n))
+  )
+  # Inject MAR NAs and a genuine outlier
+  df$npx1[c(2, 3, 4)] <- NA
+  df$npx2[c(5, 6)] <- NA
+  df[1, ] <- df[1, ] + 12
+
+  res <- expect_no_warning(
+    remove_outliers(
+      df,
+      target_cols = paste0("npx", 1:4),
+      impute_method = "median",
+      restore_missing_values = TRUE
+    )
+  )
+  expect_true("S_01" %in% res$excluded_ids)
+  # Original NAs restored in retained rows
+  expect_true(all(is.na(res$df_filtered[c("S_02", "S_03", "S_04"), "npx1"])))
+  expect_true(all(is.na(res$df_filtered[c("S_05", "S_06"), "npx2"])))
+})
+
+test_that("remove_outliers forwards scale_pca and handles small strata (5 <= n <= 30)", {
+  set.seed(505)
+  n <- 30
+  df <- data.frame(
+    high1 = rnorm(n, 1e7, 2e6),
+    high2 = rnorm(n, 1e7, 2e6),
+    low1 = rnorm(n, 100, 10),
+    low2 = rnorm(n, 100, 10),
+    low3 = rnorm(n, 100, 10),
+    low4 = rnorm(n, 100, 10),
+    batch = rep(c("B1", "B2"), each = 15),
+    row.names = sprintf("S_%02d", seq_len(n))
+  )
+  df[1, paste0("low", 1:4)] <- df[1, paste0("low", 1:4)] + 150
+
+  res_scaled <- expect_no_error(
+    remove_outliers(
+      df,
+      target_cols = c("high1", "high2", paste0("low", 1:4)),
+      strata = "batch",
+      scale_pca = TRUE
+    )
+  )
+  res_unscaled <- expect_no_error(
+    remove_outliers(
+      df,
+      target_cols = c("high1", "high2", paste0("low", 1:4)),
+      strata = "batch",
+      scale_pca = FALSE
+    )
+  )
+  expect_true("S_01" %in% res_scaled$excluded_ids)
+  expect_false("S_01" %in% res_unscaled$excluded_ids)
+})
+
+test_that("impute_with_half_min warns on non-positive values and skips all-NA columns safely", {
+  df_neg <- data.frame(
+    npx = c(-4.0, -2.0, NA, 1.5),
+    zero_col = c(0.0, 2.0, NA, 5.0),
+    pos_col = c(4.0, 8.0, NA, 12.0)
+  )
+  expect_warning(
+    out <- impute_with_half_min(df_neg),
+    "non-positive values \\(<= 0\\) in column\\(s\\): npx, zero_col"
+  )
+  expect_equal(out$pos_col[3], 2.0)
+
+  # Positive-only subset produces no warning
+  expect_no_warning(
+    out_pos <- impute_with_half_min(df_neg, cols = "pos_col")
+  )
+  expect_equal(out_pos$pos_col[3], 2.0)
+
+  # Entirely missing column emits warning and remains NA rather than Inf
+  df_all_na <- data.frame(a = c(NA_real_, NA_real_), b = c(2, NA))
+  expect_warning(
+    out_na <- impute_with_half_min(df_all_na),
+    "skipped entirely missing column\\(s\\): a"
+  )
+  expect_true(all(is.na(out_na$a)))
+  expect_equal(out_na$b, c(2, 1))
 })

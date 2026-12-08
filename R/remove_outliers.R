@@ -4,8 +4,9 @@
 #' Wrapper around `outlier_pca_lof()` with conveniences:
 #' - Select a subset of columns (`target_cols`)
 #' - Exclude QC rows from outlier detection
-#' - Temporarily impute missing values (half of column minimum) for detection
+#' - Temporarily impute missing values (`"half-min-value"` or `"median"`) for detection
 #' - Apply detection independently within user-defined strata (`strata`)
+#' - Scale features to unit variance before PCA by default (`scale_pca = TRUE`)
 #'
 #' @details
 #' ## Stratification
@@ -17,14 +18,18 @@
 #' Outlier detection is performed **independently within each stratum** on non-QC rows
 #' (QC rows are always excluded from detection but retained in the output). Strata with
 #' fewer than 5 non-QC samples are skipped (no outliers removed for that stratum).
+#' For strata with `5 <= n <= 30` non-QC samples, `outlier_pca_lof()` dynamically
+#' restricts `bigutilsr::LOF(seq_k)` to values strictly smaller than `n`.
 #'
 #' ## Missing-data policy
 #' - If `impute_method = NULL` and any `target_cols` contain missing values among non-QC rows,
 #'   the function **errors** and lists the affected columns with counts. Enable
-#'   `impute_method = "half-min-value"` or resolve missingness beforehand.
-#' - If `impute_method = "half-min-value"`:
+#'   `impute_method = "half-min-value"` (for strictly positive raw intensities with
+#'   left-censored missingness), `impute_method = "median"` (for log-transformed,
+#'   Olink NPX, negative-valued, or MAR data), or resolve missingness beforehand.
+#' - If `impute_method` is `"half-min-value"` or `"median"`:
 #'   - The function first checks for target columns that are **entirely `NA` across all non-QC rows**.
-#'     If any exist, it **errors** (a half-minimum cannot be computed).
+#'     If any exist, it **errors** (a temporary imputation value cannot be computed).
 #'   - It then checks, **per stratum**, for target columns that are entirely `NA` **within that stratum**.
 #'     If any are found, a **warning** is emitted listing the affected strata and columns, and
 #'     **temporary imputation is applied on the whole non-QC dataset (ignoring stratification)**,
@@ -33,15 +38,18 @@
 #'   are restored in the returned data.
 #'
 #' @param df A data.frame with features in columns and samples in rows.
-#' @param target_cols Character vector of column names (or tidyselect helpers if supported by
-#'   `resolve_target_cols()`). If `NULL`, uses `resolve_target_cols(df, NULL)` to infer targets.
-#' @param is_qc Logical vector (length `nrow(df)`) marking QC rows to exclude from detection.
-#'   Defaults to all `FALSE`.
+#' @param target_cols Character vector of column names, a single regular
+#'   expression string, or `NULL` (all columns), resolved via
+#'   `resolve_target_cols()`.
+#' @param is_qc Logical vector (length `nrow(df)`, no `NA`s) marking QC rows to
+#'   exclude from detection. Defaults to all `FALSE`.
 #' @param method Character; currently supports `"pca-lof-overall"` (default behavior).
-#' @param impute_method `NULL` (default) or `"half-min-value"`. When set, missing values in `target_cols`
-#'   are imputed as half the minimum non-missing value—by default **within each stratum**; if any
-#'   stratum has a target column entirely `NA`, imputation is performed **globally** on non-QC rows
-#'   (see Missing-data policy).
+#' @param impute_method `NULL` (default), `"half-min-value"`, or `"median"`.
+#'   When set, missing values in `target_cols` are temporarily imputed -- by
+#'   default **within each stratum**; if any stratum has a target column
+#'   entirely `NA`, imputation is performed **globally** on non-QC rows (see
+#'   Missing-data policy). Use `"median"` for log-transformed, NPX, signed, or
+#'   MAR-missing data where half-minimum imputation is inappropriate.
 #' @param restore_missing_values Logical; if `TRUE`, original `NA`s in `target_cols` are restored
 #'   after filtering.
 #' @param return_ggplots Logical; if `TRUE`, returns named lists of per-stratum
@@ -50,6 +58,10 @@
 #' @param strata `NULL` (default), a single column name in `df`, or an external vector of length
 #'   `nrow(df)`. When provided, outlier detection is run independently within each stratum
 #'   (QC rows excluded within the stratum).
+#' @param scale_pca Logical; passed to [outlier_pca_lof()]. Defaults to `TRUE`
+#'   so features are scaled to unit variance before PCA and high-intensity
+#'   features do not dominate the leading PCs. Set to `FALSE` only if unscaled
+#'   covariance PCA is explicitly desired.
 #'
 #' @return A list with:
 #' \describe{
@@ -91,7 +103,7 @@
 #'   df,
 #'   target_cols = c("f1", "f2"),
 #'   strata = my_strata,
-#'   impute_method = "half-min-value"
+#'   impute_method = "median"
 #' )
 #'
 #' # 4) Stratum with all-NA target columns -> triggers global temporary imputation (warning)
@@ -99,12 +111,12 @@
 #' df2 <- data.frame(
 #'   f1 = c(1, 2, 3, NA, NA, NA),
 #'   f2 = c(2, 3, 4, NA, NA, NA),
-#'   batch = c("A","A","A","B","B","B")
+#'   batch = c("A", "A", "A", "B", "B", "B")
 #' )
 #' rownames(df2) <- paste0("s", seq_len(nrow(df2)))
 #' remove_outliers(
 #'   df2,
-#'   target_cols = c("f1","f2"),
+#'   target_cols = c("f1", "f2"),
 #'   strata = "batch",
 #'   impute_method = "half-min-value"
 #' )
@@ -116,12 +128,16 @@ remove_outliers <- function(df,
                             impute_method = NULL,
                             restore_missing_values = TRUE,
                             return_ggplots = FALSE,
-                            strata = NULL) {
+                            strata = NULL,
+                            scale_pca = TRUE) {
     if (is.null(is_qc)) {
         is_qc <- rep(FALSE, nrow(df))
     }
-    if (!is.logical(is_qc) || length(is_qc) != nrow(df)) {
-        stop("`is_qc` must be a logical vector with length nrow(df).")
+    if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
+        stop("`is_qc` must be a logical vector with length nrow(df) and no missing values.")
+    }
+    if (!is.logical(scale_pca) || length(scale_pca) != 1L || is.na(scale_pca)) {
+        stop("`scale_pca` must be a single non-missing logical value (TRUE or FALSE).")
     }
 
     target_cols <- resolve_target_cols(df, target_cols)
@@ -135,11 +151,16 @@ remove_outliers <- function(df,
         stop("Currently only `method = 'pca-lof-overall'` is supported.")
     }
     if (!is.null(impute_method)) {
-        impute_method <- match.arg(impute_method, choices = c("half-min-value"))
-        # impute_method <- NULL
-    } 
-    # else {
-    # }
+        impute_method <- match.arg(impute_method, choices = c("half-min-value", "median"))
+    }
+
+    apply_temp_imputation <- function(sub_df) {
+        if (identical(impute_method, "half-min-value")) {
+            impute_with_half_min(sub_df)
+        } else {
+            impute_with_median(sub_df)
+        }
+    }
 
     if (is.null(strata)) {
         strata_vec <- factor(rep(".all", nrow(df))) # single stratum
@@ -158,13 +179,6 @@ remove_outliers <- function(df,
     strata_vec <- as.factor(strata_vec)
     names(strata_vec) <- rownames(df)
 
-    excluded_ids_all <- character(0)
-    plot_list <- if (isTRUE(return_ggplots)) {
-        list()
-    } else {
-        NULL
-    }
-
     tgt_non_qc <- df_non_qc[, target_cols, drop = FALSE]
 
     if (is.null(impute_method)) {
@@ -179,24 +193,24 @@ remove_outliers <- function(df,
                     "Missing values detected in `target_cols` among non-QC rows while `impute_method = NULL`.\n",
                     "Columns with missing values [n_missing]: ",
                     paste(details, collapse = ", "), ".\n",
-                    "Either remove missingness beforehand or call with `impute_method = \"half-min-value\"`."
+                    "Either remove missingness beforehand or call with `impute_method = \"half-min-value\"` or `impute_method = \"median\"`."
                 ),
                 call. = FALSE
             )
         }
     }
-    
+
     use_global_imputation <- FALSE
     per_stratum_all_na <- list()
 
-    if (identical(impute_method, "half-min-value")) {
+    if (!is.null(impute_method)) {
         # If any target column is all NA across the whole non-QC dataset -> cannot impute
         cols_all_na_glob <- vapply(tgt_non_qc, function(x) all(is.na(x)), logical(1))
         if (any(cols_all_na_glob)) {
             stop(
                 "The following `target_cols` are entirely missing across non-QC rows: ",
                 paste(names(cols_all_na_glob)[cols_all_na_glob], collapse = ", "),
-                ". Temporary imputation with half-min cannot proceed."
+                ". Temporary imputation (`", impute_method, "`) cannot proceed."
             )
         }
 
@@ -232,7 +246,7 @@ remove_outliers <- function(df,
 
             # Prepare a globally imputed copy for non-QC rows
             imputed_non_qc <- df_non_qc
-            imputed_non_qc[, target_cols] <- impute_with_half_min(tgt_non_qc)
+            imputed_non_qc[, target_cols] <- apply_temp_imputation(tgt_non_qc)
         }
     }
 
@@ -251,22 +265,15 @@ remove_outliers <- function(df,
 
         df_s <- df[idx_non_qc_stratum, , drop = FALSE]
 
-        rn_s <- rownames(df_s) # Keep rownames for back-mapping
-        na_mask_s <- is.na(df_s[, target_cols, drop = FALSE]) # Save NA mask BEFORE imputation (only on target cols)
-
-        if (identical(impute_method, "half-min-value")) {
+        if (!is.null(impute_method)) {
             if (isTRUE(use_global_imputation)) {
-                # take from globally-imputed non-QC copy
-                # map rownames to non-QC rows
                 rn <- rownames(df_s)
                 df_s[, target_cols] <- imputed_non_qc[rn, target_cols, drop = FALSE]
             } else {
-                # per-stratum imputation
-                df_s[, target_cols] <- impute_with_half_min(df_s[, target_cols, drop = FALSE])
+                df_s[, target_cols] <- apply_temp_imputation(df_s[, target_cols, drop = FALSE])
             }
         }
-        # Minimum size guard: PCA/LOF won’t behave with very small n
-        # (you may tune this threshold to what the pca-lof detecter expects)
+        # Minimum size guard: PCA/LOF requires at least 5 samples (seq_k >= 4)
         if (nrow(df_s) < 5L) {
             # Skip detection for this stratum if too few samples; no rows excluded
             if (isTRUE(return_ggplots)) {
@@ -278,7 +285,8 @@ remove_outliers <- function(df,
         outlier_result_s <- outlier_pca_lof(
             df_s[, target_cols, drop = FALSE],
             return_ggplot = return_ggplots,
-            verbose = FALSE
+            verbose = FALSE,
+            scale_pca = scale_pca
         )
 
         excluded_ids_s <- outlier_result_s$id_samples_outlier
@@ -315,11 +323,43 @@ remove_outliers <- function(df,
 }
 
 
+#' @noRd
+impute_with_median <- function(df, cols = NULL) {
+    if (!is.null(cols)) {
+        df <- df %>%
+            dplyr::mutate(
+                dplyr::across(
+                    dplyr::all_of(cols),
+                    ~ ifelse(is.na(.x), stats::median(.x, na.rm = TRUE), .x)
+                )
+            )
+    } else {
+        df <- df %>%
+            dplyr::mutate(
+                dplyr::across(
+                    tidyselect::where(is.numeric),
+                    ~ ifelse(is.na(.x), stats::median(.x, na.rm = TRUE), .x)
+                )
+            )
+    }
+    return(df)
+}
+
+
 #' Impute Missing Values with Half the Minimum
 #'
 #' This function imputes missing values in numeric columns by replacing each `NA`
 #' with half the minimum non-missing value of that column. You can restrict imputation
 #' to a subset of columns using the `cols` argument.
+#'
+#' @details
+#' Half-minimum imputation assumes **strictly positive** raw-scale measurements
+#' with left-censored missingness (below the limit of detection). When any
+#' selected numeric column contains values `<= 0` (for example log-transformed
+#' intensities, z-scores, or Olink NPX values), `0.5 * min` places imputed values
+#' *above* the observed minimum (`0.5 * (-4) = -2`), so a warning is emitted
+#' advising median or model-based imputation instead. Entirely missing columns
+#' are left as `NA` with a warning rather than filled with `Inf`.
 #'
 #' @param df A data frame containing numeric columns to impute.
 #' @param cols Optional. A character vector of column names to impute. If `NULL`, all numeric columns are imputed.
@@ -333,12 +373,74 @@ remove_outliers <- function(df,
 #' impute_with_half_min(df, cols = c("a", "b")) # Impute only columns a and b
 #' }
 impute_with_half_min <- function(df, cols = NULL) {
+    target_names <- if (!is.null(cols)) {
+        missing_cols <- setdiff(cols, colnames(df))
+        if (length(missing_cols) > 0L) {
+            stop(
+                "Column(s) not found in `df`: ",
+                paste(missing_cols, collapse = ", "),
+                call. = FALSE
+            )
+        }
+        cols
+    } else {
+        names(df)[vapply(df, is.numeric, logical(1))]
+    }
+
+    if (length(target_names) > 0L) {
+        all_na_cols <- vapply(
+            target_names,
+            function(nm) all(is.na(df[[nm]])),
+            logical(1)
+        )
+        if (any(all_na_cols)) {
+            warning(
+                "`impute_with_half_min()` skipped entirely missing column(s): ",
+                paste(target_names[all_na_cols], collapse = ", "),
+                ".",
+                call. = FALSE
+            )
+        }
+
+        nonpos_cols <- vapply(
+            target_names[!all_na_cols],
+            function(nm) {
+                vals <- df[[nm]]
+                is.numeric(vals) && min(vals, na.rm = TRUE) <= 0
+            },
+            logical(1)
+        )
+        if (any(nonpos_cols)) {
+            bad_names <- names(nonpos_cols)[nonpos_cols]
+            preview <- if (length(bad_names) > 5L) {
+                paste0(paste(bad_names[1:5], collapse = ", "), ", ... (", length(bad_names), " total)")
+            } else {
+                paste(bad_names, collapse = ", ")
+            }
+            warning(
+                "`impute_with_half_min()` encountered non-positive values (<= 0) in column(s): ",
+                preview,
+                ". Half-minimum imputation is intended for strictly positive raw-scale data; ",
+                "on negative or log/NPX-scale features `0.5 * min` places imputed values above ",
+                "the minimum. Consider `impute_method = \"median\"` instead.",
+                call. = FALSE
+            )
+        }
+    }
+
+    impute_col <- function(x) {
+        if (all(is.na(x))) {
+            return(x)
+        }
+        ifelse(is.na(x), 0.5 * min(x, na.rm = TRUE), x)
+    }
+
     if (!is.null(cols)) {
         df <- df %>%
             dplyr::mutate(
                 dplyr::across(
-                    all_of(cols),
-                    ~ ifelse(is.na(.x), 0.5 * min(.x, na.rm = TRUE), .x)
+                    dplyr::all_of(cols),
+                    impute_col
                 )
             )
     } else {
@@ -346,7 +448,7 @@ impute_with_half_min <- function(df, cols = NULL) {
             dplyr::mutate(
                 dplyr::across(
                     tidyselect::where(is.numeric),
-                    ~ ifelse(is.na(.x), 0.5 * min(.x, na.rm = TRUE), .x)
+                    impute_col
                 )
             )
     }
