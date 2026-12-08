@@ -618,6 +618,19 @@ exclude_samples <- function(
 #'   "LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD".
 #' @param col_LOD (Optional) Character name of the column in `df_meta_features` containing the limit of detection (LOD) values, required for "LOD" imputation.
 #' @param col_features (Optional) Character name of the column in `df_meta_features` containing feature names, required for "LOD" imputation.
+#' @param knn_k Positive integer number of nearest neighboring features for
+#'   `imputation_method = "KNN"` (default `10L`). Features are standardized
+#'   before distance calculation, sign-aligned so positively and negatively
+#'   correlated neighbors both contribute, inverse-distance-squared weighted,
+#'   and back-transformed to original units.
+#' @param lcmd_log_transform Character string controlling log-space imputation for
+#'   `imputation_method = "LCMD"`: `"auto"` (default; automatically applies
+#'   `log()` / `exp()` for strictly positive right-skewed features or when raw
+#'   QRILC would draw non-positive values), `"always"`, or `"never"`.
+#' @param rf_n_cores Positive integer number of CPU cores for
+#'   `imputation_method = "RF"` (default `1L`, sequential execution via
+#'   [run_rf_imputation()]). Values `> 1L` enable variable-level parallelization
+#'   with guaranteed `on.exit()` cluster cleanup.
 #'
 #' @return A data frame (`df`) with imputed values.
 #'
@@ -627,7 +640,10 @@ impute_data <- function(
     df_meta_features = NULL,
     imputation_method = "mean",
     col_features = NULL,
-    col_LOD = NULL) {
+    col_LOD = NULL,
+    knn_k = 10L,
+    lcmd_log_transform = c("auto", "always", "never"),
+    rf_n_cores = 1L) {
   # Define valid imputation methods
   valid_imputation_methods <- c("LOD", "1/5th", "KNN", "PPCA", "median", "mean", "RF", "LCMD")
 
@@ -661,33 +677,58 @@ impute_data <- function(
     },
     "1/5th" = {
       cat("## Imputation using 1/5th lowest detected value \n")
+      num_cols <- names(df)[vapply(df, is.numeric, logical(1))]
+      all_na_cols <- num_cols[vapply(num_cols, function(nm) all(is.na(df[[nm]])), logical(1))]
+      if (length(all_na_cols) > 0L) {
+        warning(
+          "`impute_data(imputation_method = '1/5th')` skipped entirely missing column(s): ",
+          paste(all_na_cols, collapse = ", "),
+          ".",
+          call. = FALSE
+        )
+      }
+      nonpos_cols <- setdiff(num_cols, all_na_cols)
+      nonpos_cols <- nonpos_cols[vapply(
+        nonpos_cols,
+        function(nm) min(df[[nm]], na.rm = TRUE) <= 0,
+        logical(1)
+      )]
+      if (length(nonpos_cols) > 0L) {
+        warning(
+          "`impute_data(imputation_method = '1/5th')` encountered non-positive values (<= 0) in column(s): ",
+          paste(nonpos_cols, collapse = ", "),
+          ". Consider `imputation_method = 'median'`, 'KNN', or 'LCMD' for signed or log-scale features.",
+          call. = FALSE
+        )
+      }
+      orig_rn <- rownames(df)
       df <- df %>%
-        dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), ~ ifelse(is.na(.), 1 / 5 * min(., na.rm = TRUE), .))) %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+        dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), function(x) {
+          if (all(is.na(x))) {
+            return(x)
+          }
+          ifelse(is.na(x), (1 / 5) * min(x, na.rm = TRUE), x)
+        })) %>%
+        as.data.frame(check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "KNN" = {
-      cat("## Imputation using KNN \n")
-      df <- df %>%
-        as.matrix() %>% # Convert to matrix
-        t() %>% # Transpose the matrix
-        impute::impute.knn(colmax = 1) %>% # Perform KNN imputation
-        .$data %>% # Extract the imputed data
-        t() %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+      cat("## Imputation using standardized distance-weighted KNN \n")
+      orig_rn <- rownames(df)
+      imp_mat <- impute_knn_scaled(as.matrix(df), k = knn_k)
+      df <- as.data.frame(imp_mat, check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "PPCA" = {
       cat("## Imputation using probabilistic PCA \n")
-      df <- df %>%
+      orig_rn <- rownames(df)
+      n_pcs <- max(1L, min(3L, ncol(df) - 1L, nrow(df) - 1L))
+      imp_mat <- df %>%
         as.matrix() %>%
-        pcaMethods::pca(nPcs = 3, method = "PPCA") %>%
-        pcaMethods::completeObs() %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+        pcaMethods::pca(nPcs = n_pcs, method = "ppca", scale = "uv") %>%
+        pcaMethods::completeObs()
+      df <- as.data.frame(imp_mat, check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "median" = {
       cat("## Imputation using median \n")
@@ -709,37 +750,37 @@ impute_data <- function(
     },
     "RF" = {
       cat("## Imputation using random forest \n")
-      cl <- parallel::makeCluster(7)
-      doParallel::registerDoParallel(cl)
-      df <- df %>%
-        as.matrix() %>%
-        missForest::missForest(parallelize = "variables", verbose = TRUE) %>%
-        .$ximp %>% # Extract the imputed data
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
-      parallel::stopCluster(cl)
+      if (!is.numeric(rf_n_cores) || length(rf_n_cores) != 1L || is.na(rf_n_cores) || rf_n_cores < 1) {
+        stop("`rf_n_cores` must be a single positive integer (>= 1).")
+      }
+      orig_rn <- rownames(df)
+      rf_n_cores_int <- as.integer(rf_n_cores)
+      rf_res <- run_rf_imputation(
+        df = df,
+        target_cols = colnames(df),
+        control_RF = list(
+          parallelize = if (rf_n_cores_int > 1L) "variables" else "no",
+          n_cores = rf_n_cores_int,
+          verbose = TRUE
+        )
+      )
+      df <- as.data.frame(rf_res$imputed, check.names = FALSE)
+      rownames(df) <- orig_rn
     },
     "LCMD" = {
-      cat("## Imputation using LCMD method (QRILC with fallback to MinProb) \n")
-      df <- tryCatch(
-        {
-          imputeLCMD::impute.MAR.MNAR(as.matrix(df),
-            model.selector = imputeLCMD::model.Selector(df),
-            method.MNAR = "QRILC"
-          )
-        },
-        error = function(e) {
-          cat("QRILC failed. Retrying with MinProb. Error: ", e$message, "\n")
-          imputeLCMD::impute.MAR.MNAR(as.matrix(df),
-            model.selector = imputeLCMD::model.Selector(df),
-            method.MNAR = "MinProb"
-          )
-        }
-      ) %>%
-        tibble::as_tibble() %>%
-        tibble::add_column(id = rownames(df), .before = 1) %>%
-        tibble::column_to_rownames(var = "id")
+      cat("## Imputation using feature-wise LCMD (QRILC with column-wise MinProb fallback) \n")
+      lcmd_log_transform <- match.arg(lcmd_log_transform)
+      orig_rn <- rownames(df)
+      imp_mat <- impute_lcmd_columnwise(
+        mat = as.matrix(df),
+        method.MNAR = "QRILC",
+        tune.sigma = 0.3,
+        q = 0.01,
+        log_transform = lcmd_log_transform,
+        fallback_minprob = TRUE
+      )
+      df <- as.data.frame(imp_mat, check.names = FALSE)
+      rownames(df) <- orig_rn
     }
   )
 

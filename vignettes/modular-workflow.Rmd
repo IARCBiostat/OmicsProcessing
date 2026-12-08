@@ -122,9 +122,10 @@ df_clean <- df_clean %>%
 ## Step 4: Hybrid imputation (RF + LCMD)
 
 Impute missing values in non-QC samples by fitting Random Forest
-(`missForest`) and Left-Censored Missing Data (`imputeLCMD`), selecting
-RF for features with OOB error below `oobe_threshold = 0.1` and LCMD
-otherwise. QC rows are excluded from model fitting via `is_qc`. See
+(`run_rf_imputation()`) and feature-wise Left-Censored Missing Data
+(`run_lcmd_imputation()`), selecting RF for features with scale-invariant
+out-of-bag NRMSE below `oobe_threshold = 0.5` ($R^2_{\text{OOB}} > 0.75$) and
+LCMD otherwise. QC rows are excluded from model fitting via `is_qc`. See
 [Hybrid imputation](hybrid-imputation.html) for QC imputation strategies
 and engine control options.
 
@@ -136,12 +137,12 @@ imp_res <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", df_clean$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = list(verbose = FALSE)
 )
 
 df_imputed <- imp_res$hybrid_rf_lcmd
-table(method_used = ifelse(imp_res$oob < 0.1, "RF", "LCMD"))
+table(method_used = ifelse(imp_res$oob < 0.5, "RF", "LCMD"))
 ```
 
 ## Step 5: Batch and drift normalisation with SERRF
