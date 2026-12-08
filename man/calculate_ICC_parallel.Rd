@@ -2,24 +2,51 @@
 % Please edit documentation in R/ICC.R
 \name{calculate_ICC_parallel}
 \alias{calculate_ICC_parallel}
-\title{Calculate Intraclass Correlation Coefficient (ICC) parallel}
+\title{Calculate Intraclass Correlation Coefficient (ICC) in Parallel}
 \usage{
-calculate_ICC_parallel(df, id_samples, id_qc)
+calculate_ICC_parallel(
+  df,
+  id_samples,
+  id_qc,
+  log_transform = c("none", "log1p", "log2"),
+  batch = NULL
+)
 }
 \arguments{
-\item{df}{A data frame where rows = features and columns = samples
-column names should be sample IDs; row names should be feature IDs}
+\item{df}{A data frame where rows = features and columns = samples.
+Column names should be sample IDs; row names should be feature IDs.}
 
 \item{id_samples}{A vector of column names or indices representing the sample columns in \code{df}.}
 
 \item{id_qc}{A vector of column names or indices representing the quality control columns in \code{df}.}
+
+\item{log_transform}{Character string specifying an optional transformation
+applied to feature intensities before fitting the mixed model: \code{"none"}
+(default), \code{"log1p"}, or \code{"log2"}. Recommended (\code{"log1p"} or
+\code{"log2"}) for right-skewed raw LC-MS peak areas so variance components
+are not dominated by extreme intensities. Features with values outside the
+transform domain (\code{<= -1} for \code{"log1p"}, \code{<= 0} for
+\code{"log2"}) return \code{NA}.}
+
+\item{batch}{Optional vector of batch/plate labels aligned either to
+\code{c(id_samples, id_qc)}, to \code{colnames(df)} (length \code{ncol(df)}),
+or as a named vector covering \code{c(id_samples, id_qc)}. When provided (and
+at least two non-missing batch levels remain for a feature), fits
+\code{nlme::lme(y ~ batch, random = ~ 1 | reps)} so fixed between-batch shifts
+do not inflate pooled-QC technical variance and artificially depress ICC.}
 }
 \value{
-A named numeric vector of ICC values for each row in \code{df}.
+A named numeric vector of ICC values for each row in \code{df} (\code{NA} for features where the mixed model fails to converge).
 }
 \description{
-This function calculates the Intraclass Correlation Coefficient (ICC) for a set of samples and quality controls
-using a linear mixed-effects model.
-From: https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/
-Based on: https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R
+Calculates the Intraclass Correlation Coefficient (ICC) for a set of samples
+and quality controls using a linear mixed-effects model executed across a
+registered \pkg{foreach} backend (or sequentially if none is registered).
+
+Note that, unlike most functions in \pkg{OmicsProcessing}, \code{df} is
+oriented with \strong{features in rows and samples in columns} (matching the
+reference implementation).
+
+From: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/}
+Based on: \url{https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R}
 }
