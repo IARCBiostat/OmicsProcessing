@@ -54,19 +54,27 @@ imputed_df <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", log_df$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = list(verbose = FALSE)
 )$hybrid_rf_lcmd
 ```
 
-## Batch correction using Systematical Error Removal using Random Forest (SERRF)
+## Batch correction using Systematic Error Removal using Random Forest (SERRF)
+
+Because `imputed_df` is on the `log1p()` scale, we pass
+`scale_mode = "additive"` (use the default `scale_mode = "multiplicative"`
+for strictly positive raw peak intensities). We also pass
+`exclude_rt_window = 0.05` so co-eluting isotopes/adducts of the same compound
+are excluded from each feature's SERRF predictor set:
 
 ```{r serrf}
 out_serrf <- normalise_SERRF(
   imputed_df,
   target_cols = "@",
   is_qc = grepl("^sQC", imputed_df$sample_type),
-  strata_col = "batch"  # omit to treat all samples as one stratum
+  strata_col = "batch",  # omit to treat all samples as one stratum
+  scale_mode = "additive",
+  exclude_rt_window = 0.05
 )
 ```
 
@@ -87,6 +95,24 @@ summary_df <- data.frame(
   pct_reduction = round(100 * (1 - median(qc_sd_after) / median(qc_sd_before)), 1)
 )
 summary_df
+```
+
+Because in-sample QC dispersion can be optimistic when Random Forests overfit
+pooled QCs on smaller cohorts, you can also evaluate out-of-sample generalisation
+using 5-fold 80%/20% held-out QC cross-validation (`evaluate_serrf_cvrsd()`, or
+pass `return_diagnostics = TRUE` to `normalise_SERRF()`):
+
+```{r serrf-cvrsd}
+cv_diag <- evaluate_serrf_cvrsd(
+  imputed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", imputed_df$sample_type),
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05,
+  n_folds = 5L
+)
+cv_diag$summary
 ```
 
 `normalise_SERRF()` models unwanted technical variation using
@@ -110,14 +136,44 @@ supply a logical `is_qc` flag for each row. See the reference:
   capped to that number with a warning; lower it explicitly when testing
   on a small feature subset to avoid the warning.
 
+### Sample size, stratum power, and degenerate-ion recommendations
+
+- **Cohort and stratum size ([Fan et al., 2019](https://doi.org/10.1021/acs.analchem.8b05592)):**
+  SERRF was designed for large-scale untargeted metabolomics studies (typically
+  $N \ge 500$ total injections with regular pooled QC injections). Each stratum
+  strictly requires at least 2 QC samples and 2 non-QC study samples; in
+  addition, `normalise_SERRF()` warns whenever any stratum has `< 8` QCs or
+  `< 5` study samples **and** whenever total `nrow(df) < 500` (as in the compact
+  synthetic `example_metabolomics` dataset above). On smaller cohorts, evaluate
+  generalisation with held-out QC cross-validation rather than in-sample QC
+  variability alone.
+- **Scale mode (`scale_mode`):** use `"multiplicative"` (default) for strictly
+  positive raw intensities and `"additive"` for `log1p`/`log2`-transformed or
+  signed features (multiplicative mode warns if any feature contains values
+  `<= 0`).
+- **Co-eluting degenerate-ion exclusion (`feature_group`, `exclude_rt_window`):**
+  on unclustered untargeted LC-MS peak tables, a compound's own
+  $^{13}\text{C}$ isotopes, adducts, and fragments co-elute and correlate
+  strongly ($r \ge 0.90$) in both QC and biological samples, which can leak
+  biological variation into SERRF drift predictions. Pass `feature_group` or
+  `exclude_rt_window > 0` (auto-parsed from `"mass@rt"` names or supplied via
+  `feature_rt`) to exclude co-eluting predictors.
+
 ### Tuning and tips
 
 - `num_screen_SERRF` (default `10`) controls how many correlated features
   are screened per target; increase cautiously if you have many features
   and stable QC coverage.
+- `num_threads` defaults to `1L` to avoid oversubscribing shared HPC/SLURM
+  allocations; increase explicitly when running on dedicated multi-core nodes.
 - Inspect before/after QC variability or run-order plots with
   [`plot_omics_distributions()`](plot-omics-distributions.html) to verify
   that batch drift is reduced.
-- Keep batches balanced: very small batches or few QC points can lead to
-  unstable fits; consider merging sparse strata or adding QC if
-  possible.
+
+## Reference
+
+- Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
+  R., Irvin, M. R., Arnett, D. K., Barupal, D. K., & Fiehn, O. (2019).
+  Systematic Error Removal Using Random Forest for Normalizing Large-Scale
+  Untargeted Lipidomics Data. *Analytical Chemistry*, 91(5), 3590–3596.
+  [doi:10.1021/acs.analchem.8b05592](https://doi.org/10.1021/acs.analchem.8b05592)
