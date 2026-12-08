@@ -167,12 +167,19 @@ data_processed <- process_data(
 
 Outlier detection runs on complete data, so combine it with missingness
 filtering and imputation. Internally this calls
-[`outlier_pca_lof()`](../reference/outlier_pca_lof.html) (see the
-[Outlier removal](outlier-removal.html) vignette for details on the
-PCA + LOF + Tukey methodology, or if you need QC-aware or stratified
-outlier detection). `example_proteomics` contains three injected
-outlier samples (`PROT_018`, `PROT_095`, `PROT_172`), which are flagged
-and removed automatically:
+[`outlier_pca_lof()`](../reference/outlier_pca_lof.html) with
+`scale_pca = TRUE` by default so features are scaled to unit variance before
+PCA (pass `scale_pca = FALSE` only if unscaled covariance PCA is desired; see
+the [Outlier removal](outlier-removal.html) vignette for details on the
+PCA + LOF + Tukey methodology, or if you need QC-aware or stratified outlier
+detection). If you combine `outlier = TRUE` with rank-based inverse normal
+transformation (`transformation_method = "InvRank"`), you can also set
+`outlier_before_transformation = TRUE` so extreme spikes are detected before
+rank transformation compresses them. Similarly, imputation tuning arguments
+(`knn_k`, `lcmd_log_transform`, `rf_n_cores`) are forwarded directly to
+[`impute_data()`](../reference/impute_data.html). `example_proteomics` contains
+three injected outlier samples (`PROT_018`, `PROT_095`, `PROT_172`), which are
+flagged and removed automatically:
 
 ```{r outliers}
 data_processed <- process_data(
@@ -351,7 +358,8 @@ metab_processed <- process_data(
   transformation_method = "InvRank",
   outlier = TRUE,
   case_control = TRUE,
-  col_case_control = "case_control_match"
+  col_case_control = "case_control_match",
+  col_case_status = "case_status"
 )
 
 metab_processed$id_exclusions

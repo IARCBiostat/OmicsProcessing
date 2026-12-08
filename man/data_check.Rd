@@ -19,11 +19,11 @@ data_check(
 \arguments{
 \item{data}{Data frame containing sample data, which must include \code{col_samples}.}
 
-\item{data_meta_features}{Data frame containing feature metadata, which must include
-\code{col_features}}
+\item{data_meta_features}{Optional data frame containing feature metadata, which must include
+\code{col_features} when \code{col_features} is supplied.}
 
-\item{data_meta_samples}{Data frame containing sample metadata, which must include
-\code{col_samples}}
+\item{data_meta_samples}{Optional data frame containing sample metadata, which must include
+\code{col_samples} when provided.}
 
 \item{col_samples}{Character vector specifying the column name(s) in \code{data} representing sample IDs.}
 
@@ -31,19 +31,19 @@ data_check(
 feature IDs (optional, only checked if provided).}
 
 \item{exclusion_extreme_feature}{Logical; if \code{TRUE}, \code{missing_pct_feature}
-must be provided and exist in \code{data_meta_features}.}
+must be provided as a numeric threshold in \code{[0, 1]}.}
 
 \item{exclusion_extreme_sample}{Logical; if \code{TRUE}, \code{missing_pct_sample}
-must be provided and exist in \code{data_meta_samples}.}
+must be provided as a numeric threshold in \code{[0, 1]}.}
 
-\item{missing_pct_feature}{Numeric value indicating the acceptable percentage of missing data for features
+\item{missing_pct_feature}{Numeric value in \code{[0, 1]} indicating the acceptable proportion of missing data for features
 (required if \code{exclusion_extreme_feature} is \code{TRUE}).}
 
-\item{missing_pct_sample}{Numeric value indicating the acceptable percentage of missing data for samples
+\item{missing_pct_sample}{Numeric value in \code{[0, 1]} indicating the acceptable proportion of missing data for samples
 (required if \code{exclusion_extreme_sample} is \code{TRUE}).}
 }
 \value{
-Logical; \code{TRUE} if all required columns are present, otherwise an error is raised.
+Logical; \code{TRUE} if all checks pass, otherwise an error is raised.
 }
 \description{
 This function checks for the presence of required columns

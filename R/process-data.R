@@ -10,9 +10,9 @@
 #' @param data_meta_samples A data frame containing metadata for the samples, including information necessary for plate correction and case-control analysis.
 #' @param col_samples A string specifying the column name in \code{data} that contains sample IDs (e.g., \code{"Idepic_Bio"}).
 #' @param col_features A string specifying the column name in \code{data_meta_features} that contains feature IDs, which should match the column names of \code{data} (e.g., \code{"UNIPROT"}).
-#' @param save A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}/.
-#' @param path_out A string specifying the output directory where the processed data will be saved.
-#' @param path_outliers A string specifying the output directory where outlier information will be saved.
+#' @param save A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}.
+#' @param path_out A string specifying the output directory where the processed data will be saved (created if it does not exist).
+#' @param path_outliers A string specifying the output directory where outlier plots and exclusion info will be saved (defaults to \code{path_out} when \code{NULL}).
 #' @param exclusion_extreme_feature A logical flag indicating whether to exclude features with extreme missingness. Default is \code{FALSE}.
 #' @param missing_pct_feature A numeric value specifying the threshold percentage for missingness above which features will be excluded (e.g., \code{0.9}).
 #' @param exclusion_extreme_sample A logical flag indicating whether to exclude samples with extreme missingness. Default is \code{FALSE}.
@@ -20,9 +20,14 @@
 #' @param imputation A logical flag indicating whether imputation should be performed. Default is \code{FALSE}.
 #' @param imputation_method A string specifying the method to use for imputation. Options include \code{"LOD"}, \code{"1/5th"}, \code{"KNN"}, \code{"PPCA"}, \code{"median"}, \code{"mean"}, \code{"RF"}, and \code{"LCMD"}.
 #' @param col_LOD A string specifying the column name in \code{data_meta_features} that contains the limit of detection (LOD) values, required if \code{imputation_method} is \code{"LOD"}.
+#' @param knn_k Positive integer number of nearest neighboring features forwarded to [impute_data()] when \code{imputation_method = "KNN"}. Default is \code{10L}.
+#' @param lcmd_log_transform Character string (\code{"auto"}, \code{"always"}, or \code{"never"}) forwarded to [impute_data()] when \code{imputation_method = "LCMD"}. Default is \code{"auto"}.
+#' @param rf_n_cores Positive integer number of CPU cores forwarded to [impute_data()] when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).
 #' @param transformation A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.
 #' @param transformation_method A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.
 #' @param outlier A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.
+#' @param scale_pca Logical; forwarded to [outlier_pca_lof()] when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.
+#' @param outlier_before_transformation Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).
 #' @param plate_correction Logical; if \code{TRUE}, performs linear mixed-model
 #'   plate/batch correction via [normalization_residualMixedModels()]. For each
 #'   feature \code{Y}, fits \code{Y ~ fixed_to_keep + fixed_to_remove + (1 | random)}
@@ -52,7 +57,8 @@
 #'   \code{cols_listRandom}) for which group-specific residual variances are
 #'   modelled via \code{nlme::lme()}. Default is \code{NULL}.
 #' @param case_control A logical flag indicating whether the data are case-control and if matched samples should be handled accordingly. Default is \code{FALSE}.
-#' @param col_case_control A string specifying the column name in \code{data_meta_samples} that contains case-control matching information (e.g., \code{"Match_Caseset"}).
+#' @param col_case_control A string specifying the column name in \code{data_meta_samples} that contains matched case-control set IDs (e.g., \code{"Match_Caseset"}).
+#' @param col_case_status Optional string specifying the column name in \code{data_meta_samples} containing case/control status (e.g., \code{"case_status"} or \code{"case_ctrl"}). When provided, a matched set is retained only if it contains at least one case and at least one control (supporting 1:1, 1:2, and 1:M matching while dropping degenerate 0-case or 0-control sets). Default is \code{NULL}.
 #' @param centre_scale A logical flag indicating whether to center and scale the data. Default is \code{FALSE}.
 #'
 #' @return A list containing the processed feature data (\code{df_features}),
@@ -89,11 +95,18 @@ process_data <- function(
     exclusion_extreme_feature = FALSE, missing_pct_feature = NULL,
     exclusion_extreme_sample = FALSE, missing_pct_sample = NULL,
     imputation = FALSE, imputation_method = NULL, col_LOD = NULL,
+    knn_k = 10L, lcmd_log_transform = c("auto", "always", "never"), rf_n_cores = 1L,
     transformation = FALSE, transformation_method = NULL,
-    outlier = FALSE,
+    outlier = FALSE, scale_pca = TRUE, outlier_before_transformation = FALSE,
     plate_correction = FALSE, cols_listRandom = NULL, cols_listFixedToKeep = NULL, cols_listFixedToRemove = NULL, col_HeteroSked = NULL,
     centre_scale = FALSE,
-    case_control = FALSE, col_case_control = NULL) {
+    case_control = FALSE, col_case_control = NULL, col_case_status = NULL) {
+  if (!is.logical(scale_pca) || length(scale_pca) != 1L || is.na(scale_pca)) {
+    stop("`scale_pca` must be a single non-missing logical value (TRUE or FALSE).")
+  }
+  if (!is.logical(outlier_before_transformation) || length(outlier_before_transformation) != 1L || is.na(outlier_before_transformation)) {
+    stop("`outlier_before_transformation` must be a single non-missing logical value (TRUE or FALSE).")
+  }
   # df and VAR checks ====
   ## Check if specified columns exist in the data frames
   OmicsProcessing::data_check(
@@ -170,8 +183,31 @@ process_data <- function(
       df_meta_features = df_meta_features,
       imputation_method = imputation_method,
       col_LOD = col_LOD,
-      col_features = col_features
+      col_features = col_features,
+      knn_k = knn_k,
+      lcmd_log_transform = lcmd_log_transform,
+      rf_n_cores = rf_n_cores
     )
+  }
+
+  plot_samples_outlier <- NULL
+  plot_samples_outlier_pc1_pc2 <- NULL
+  id_samples_outlier <- NULL
+
+  run_outlier_step <- function(df_in) {
+    list_outliers <- OmicsProcessing::outlier_pca_lof(df = df_in, scale_pca = scale_pca)
+    if (is.null(list_outliers$id_samples_outlier)) {
+      LABEL_outlier <<- "FALSE"
+    }
+    plot_samples_outlier <<- list_outliers$plot_samples_outlier
+    plot_samples_outlier_pc1_pc2 <<- list_outliers$plot_samples_outlier_pc1_pc2
+    id_samples_outlier <<- list_outliers$id_samples_outlier
+    list_outliers$df
+  }
+
+  # sample outlier exclusion (before transformation if requested) ====
+  if (outlier && isTRUE(outlier_before_transformation)) {
+    df <- run_outlier_step(df)
   }
 
   # transformation ====
@@ -186,34 +222,30 @@ process_data <- function(
     LABEL_centre_scale <- list_transformation$centre_scale
   }
 
-  # sample outlier exclusion ====
-  if (outlier) {
-    list_outliers <- OmicsProcessing::outlier_pca_lof(df = df)
-
-    df <- list_outliers$df
-    plot_samples_outlier <- list_outliers$plot_samples_outlier
-    plot_samples_outlier_pc1_pc2 <- list_outliers$plot_samples_outlier_pc1_pc2
-    id_samples_outlier <- list_outliers$id_samples_outlier
-  } else {
-    plot_samples_outlier <- NULL
-    plot_samples_outlier_pc1_pc2 <- NULL
-    id_samples_outlier <- NULL
+  # sample outlier exclusion (default: after transformation) ====
+  if (outlier && !isTRUE(outlier_before_transformation)) {
+    df <- run_outlier_step(df)
   }
 
   # case-control data ====
   if (case_control) {
     id <- c(id_samples_exclude, id_samples_outlier)
     df_meta_samples <- df_meta_samples %>%
-      dplyr::filter(!(!!rlang::sym(col_samples) %in% id))
+      dplyr::filter(
+        !(!!rlang::sym(col_samples) %in% id),
+        !!rlang::sym(col_samples) %in% rownames(df)
+      )
 
     list_casecontrol <- OmicsProcessing::filter_case_control(
       df = df,
       df_meta_samples = df_meta_samples,
       col_case_control = col_case_control,
-      col_samples = col_samples
+      col_samples = col_samples,
+      col_case_status = col_case_status
     )
 
     df <- list_casecontrol$df
+    df_meta_samples <- list_casecontrol$df_meta_samples
     id_samples_casecontrol <- list_casecontrol$id_samples_casecontrol
   } else {
     id_samples_casecontrol <- NULL
@@ -279,10 +311,26 @@ process_data <- function(
   # centre and scale ====
   if (centre_scale) {
     cat("# Centre and scale \n")
-    df <- df %>%
-      dplyr::mutate(dplyr::across(dplyr::where(is.numeric), ~ scale(.))) %>%
-      dplyr::mutate(dplyr::across(dplyr::where(is.numeric), as.numeric))
-    LABEL_centre_scale <- TRUE
+    num_cols <- vapply(df, is.numeric, logical(1))
+    const_cols <- character(0)
+    for (col_nm in names(df)[num_cols]) {
+      x <- df[[col_nm]]
+      s <- stats::sd(x, na.rm = TRUE)
+      if (is.na(s) || s == 0) {
+        const_cols <- c(const_cols, col_nm)
+        df[[col_nm]] <- ifelse(is.na(x), NA_real_, 0)
+      } else {
+        df[[col_nm]] <- as.numeric(scale(x))
+      }
+    }
+    if (length(const_cols) > 0L) {
+      warning(
+        "Constant (zero-SD) feature column(s) centered to 0 without scaling: ",
+        paste(const_cols, collapse = ", "),
+        call. = FALSE
+      )
+    }
+    LABEL_centre_scale <- "TRUE"
     cat("## data centred and scaled \n")
   }
 
@@ -322,34 +370,55 @@ process_data <- function(
 
   # save ====
   if (save) {
-    cat("# Saving to: ", path_out, "\n")
+    if (is.null(path_out) || !is.character(path_out) || length(path_out) != 1L || is.na(path_out) || !nzchar(path_out)) {
+      stop("* 'path_out' must be a non-empty directory path when 'save = TRUE'.")
+    }
+    if (is.null(path_outliers)) {
+      path_outliers <- path_out
+    }
+    if (!is.character(path_outliers) || length(path_outliers) != 1L || is.na(path_outliers) || !nzchar(path_outliers)) {
+      stop("* 'path_outliers' must be NULL or a non-empty directory path when 'save = TRUE'.")
+    }
+
+    strip_trailing_sep <- function(p) {
+      if (grepl("^[/\\\\]+$", p)) p else sub("[/\\\\]+$", "", p)
+    }
+    path_out_dir <- strip_trailing_sep(path_out)
+    path_outliers_dir <- strip_trailing_sep(path_outliers)
+
+    if (!dir.exists(path_out_dir)) {
+      dir.create(path_out_dir, recursive = TRUE, showWarnings = FALSE)
+    }
+    if (!dir.exists(path_outliers_dir)) {
+      dir.create(path_outliers_dir, recursive = TRUE, showWarnings = FALSE)
+    }
+
+    cat("# Saving to: ", path_out_dir, "\n")
     ## save outlier figure ====
-    if (LABEL_outlier) {
+    if (isTRUE(as.logical(LABEL_outlier))) {
       cat("## saving outlier plots \n")
       if (!is.null(plot_samples_outlier)) {
-        grDevices::tiff(paste0(path_outliers, "plot-outliers_", LABEL, ".tiff"), width = 1200, height = 600, units = "px")
-        print(plot_samples_outlier)
-        grDevices::dev.off()
+        grDevices::tiff(file.path(path_outliers_dir, paste0("plot-outliers_", LABEL, ".tiff")), width = 1200, height = 600, units = "px")
+        tryCatch(print(plot_samples_outlier), finally = grDevices::dev.off())
       }
       if (!is.null(plot_samples_outlier_pc1_pc2)) {
-        grDevices::tiff(paste0(path_outliers, "plot-outliers-pc1-pc2_", LABEL, ".tiff"), width = 800, height = 600, units = "px")
-        print(plot_samples_outlier_pc1_pc2)
-        grDevices::dev.off()
+        grDevices::tiff(file.path(path_outliers_dir, paste0("plot-outliers-pc1-pc2_", LABEL, ".tiff")), width = 800, height = 600, units = "px")
+        tryCatch(print(plot_samples_outlier_pc1_pc2), finally = grDevices::dev.off())
       }
     }
 
     ## save excluded IDs ====
     cat("## saving exclusion info \n")
-    save(id_exclusions, file = paste0(path_outliers, "id-exclusions_", LABEL, ".rda"))
+    save(id_exclusions, file = file.path(path_outliers_dir, paste0("id-exclusions_", LABEL, ".rda")))
 
     ## save feature data ====
     cat("## saving feature data \n")
     df_processed <- df %>%
       tibble::rownames_to_column(col_samples)
-    save(df_processed, file = paste0(path_out, "data-features_", LABEL, ".rda"))
+    save(df_processed, file = file.path(path_out_dir, paste0("data-features_", LABEL, ".rda")))
   }
   # return ====
-  if (LABEL_outlier) {
+  if (isTRUE(as.logical(LABEL_outlier))) {
     cat("# returning a list of data, outlier plots, and exclusion IDs")
     df <- df %>%
       tibble::rownames_to_column(col_samples)
@@ -375,23 +444,23 @@ process_data <- function(
 #' It verifies that necessary columns are present based on specified exclusion flags.
 #'
 #' @param data Data frame containing sample data, which must include `col_samples`.
-#' @param data_meta_features Data frame containing feature metadata, which must include
-#'        `col_features`
-#' @param data_meta_samples Data frame containing sample metadata, which must include
-#'        `col_samples`
+#' @param data_meta_features Optional data frame containing feature metadata, which must include
+#'        `col_features` when `col_features` is supplied.
+#' @param data_meta_samples Optional data frame containing sample metadata, which must include
+#'        `col_samples` when provided.
 #' @param col_samples Character vector specifying the column name(s) in `data` representing sample IDs.
 #' @param col_features Character string specifying the column name in `data_meta_features` representing
 #'        feature IDs (optional, only checked if provided).
 #' @param exclusion_extreme_feature Logical; if `TRUE`, `missing_pct_feature`
-#'        must be provided and exist in `data_meta_features`.
+#'        must be provided as a numeric threshold in `[0, 1]`.
 #' @param exclusion_extreme_sample Logical; if `TRUE`, `missing_pct_sample`
-#'        must be provided and exist in `data_meta_samples`.
-#' @param missing_pct_feature Numeric value indicating the acceptable percentage of missing data for features
+#'        must be provided as a numeric threshold in `[0, 1]`.
+#' @param missing_pct_feature Numeric value in `[0, 1]` indicating the acceptable proportion of missing data for features
 #'        (required if `exclusion_extreme_feature` is `TRUE`).
-#' @param missing_pct_sample Numeric value indicating the acceptable percentage of missing data for samples
+#' @param missing_pct_sample Numeric value in `[0, 1]` indicating the acceptable proportion of missing data for samples
 #'        (required if `exclusion_extreme_sample` is `TRUE`).
 #'
-#' @return Logical; `TRUE` if all required columns are present, otherwise an error is raised.
+#' @return Logical; `TRUE` if all checks pass, otherwise an error is raised.
 #'
 #' @export
 data_check <- function(
@@ -410,22 +479,31 @@ data_check <- function(
     stop("Sample ID column is missing.")
   }
 
+  # Check if col_samples exists in data_meta_samples when provided
+  if (!is.null(data_meta_samples) && !all(required_columns_data %in% colnames(data_meta_samples))) {
+    stop("The specified 'col_samples' does not exist in 'data_meta_samples'.")
+  }
+
   # Check if the col_features column exists in data_meta_features
-  if (!is.null(col_features) && !col_features %in% colnames(data_meta_features)) {
+  if (!is.null(col_features) && (is.null(data_meta_features) || !col_features %in% colnames(data_meta_features))) {
     stop("The specified 'col_features' does not exist in 'data_meta_features'.")
   }
 
-  # Check if metadata columns exist for feature exclusions
+  # Check numeric threshold for feature exclusions
   if (exclusion_extreme_feature) {
-    if (is.null(missing_pct_feature)) {
-      stop("'missing_pct_feature' must be provided when 'exclusion_extreme_feature' is TRUE.")
+    if (is.null(missing_pct_feature) || !is.numeric(missing_pct_feature) ||
+        length(missing_pct_feature) != 1L || is.na(missing_pct_feature) ||
+        missing_pct_feature < 0 || missing_pct_feature > 1) {
+      stop("'missing_pct_feature' must be a single numeric value in [0, 1] when 'exclusion_extreme_feature' is TRUE.")
     }
   }
 
-  # Check if metadata columns exist for sample exclusions
+  # Check numeric threshold for sample exclusions
   if (exclusion_extreme_sample) {
-    if (is.null(missing_pct_sample)) {
-      stop("'missing_pct_sample' must be provided when 'exclusion_extreme_sample' is TRUE.")
+    if (is.null(missing_pct_sample) || !is.numeric(missing_pct_sample) ||
+        length(missing_pct_sample) != 1L || is.na(missing_pct_sample) ||
+        missing_pct_sample < 0 || missing_pct_sample > 1) {
+      stop("'missing_pct_sample' must be a single numeric value in [0, 1] when 'exclusion_extreme_sample' is TRUE.")
     }
   }
 
@@ -518,25 +596,32 @@ generate_labels <- function(
   ))
 }
 
-#' Exclude features with X misingness
+#' Exclude features with excessive missingness
 #'
-#' This function excludes features from a dataset (`df`) based on a specified
-#' threshold of missing data percentage in a meta data file.
+#' Excludes features (columns) from a feature data frame (`df`) whose
+#' proportion of missing values exceeds `missing_pct_feature`.
 #'
-#' @param df A data frame of feature data only
-#' @param missing_pct_feature Numeric, the threshold (between 0 and 1) for feature missing data exclusion (e.g., 0.2 for 20%).
+#' @param df A data frame of feature data only (samples in rows, features in columns).
+#' @param missing_pct_feature Numeric threshold in `[0, 1]` for feature missingness exclusion (e.g., `0.2` for 20%).
 #' @return A list containing:
-#' \item{df}{The filtered data frame with excluded features removed.}
-#' \item{excluded_features}{A vector of the names of features that were excluded.}
+#' \describe{
+#'   \item{df}{The filtered data frame with excluded features removed.}
+#'   \item{id_features_exclude}{A character vector of the names of features that were excluded.}
+#' }
 #'
 #' @export
 exclude_features <- function(
     df,
     missing_pct_feature = NULL) {
+  if (is.null(missing_pct_feature) || !is.numeric(missing_pct_feature) ||
+      length(missing_pct_feature) != 1L || is.na(missing_pct_feature) ||
+      missing_pct_feature < 0 || missing_pct_feature > 1) {
+    stop("'missing_pct_feature' must be a single numeric value in [0, 1].")
+  }
+
   # Initialize the excluded features vector
   excluded_features <- character(0)
 
-  # Check if extreme exclusion of features is enabled
   VAR_missing_pct <- missing_pct_feature
   cat(paste0("# Exclusion features: excluding features with more than ", VAR_missing_pct * 100, "% missingness \n"))
 
@@ -547,37 +632,41 @@ exclude_features <- function(
   excluded_features <- names(missing_percentages[missing_percentages > VAR_missing_pct])
 
   # Remove identified features from main data
-  df <- df %>%
-    dplyr::select(-tidyselect::all_of(excluded_features)) %>%
-    as.data.frame()
+  df <- df[, !(colnames(df) %in% excluded_features), drop = FALSE]
 
   # Report excluded features
   cat(paste0("## Exclusion features: excluded ", length(excluded_features), " feature(s) \n"))
 
-  # Filter df_meta_features if provided
   return(list(df = df, id_features_exclude = excluded_features))
 }
 
-#' Exclude samples with X missingness
+#' Exclude samples with excessive missingness
 #'
-#' This function excludes samples from a dataset (`df`) based on a specified
-#' threshold of missing data percentage in a meta data file.
+#' Excludes samples (rows) from a feature data frame (`df`) whose
+#' proportion of missing values exceeds `missing_pct_sample`.
 #'
-#' @param df A data frame of feature data only
-#' @param missing_pct_sample Numeric, the threshold (between 0 and 1) for sample missing data exclusion (e.g., 0.2 for 20%).
+#' @param df A data frame of feature data only (samples in rows with sample IDs as rownames, features in columns).
+#' @param missing_pct_sample Numeric threshold in `[0, 1]` for sample missingness exclusion (e.g., `0.2` for 20%).
 #'
 #' @return A list containing:
-#' \item{df}{The filtered data frame with excluded samples removed.}
-#' \item{excluded_samples}{A vector of the names of samples that were excluded.}
+#' \describe{
+#'   \item{df}{The filtered data frame with excluded samples removed (preserving rownames).}
+#'   \item{id_samples_exclude}{A character vector of the rownames of samples that were excluded.}
+#' }
 #'
 #' @export
 exclude_samples <- function(
     df,
     missing_pct_sample = NULL) {
+  if (is.null(missing_pct_sample) || !is.numeric(missing_pct_sample) ||
+      length(missing_pct_sample) != 1L || is.na(missing_pct_sample) ||
+      missing_pct_sample < 0 || missing_pct_sample > 1) {
+    stop("'missing_pct_sample' must be a single numeric value in [0, 1].")
+  }
+
   # Initialize the excluded samples vector
   excluded_samples <- character(0)
 
-  # Check if extreme exclusion of samples is enabled
   VAR_missing_pct <- missing_pct_sample
   cat(paste0("# Exclusion samples: excluding samples with more than ", VAR_missing_pct * 100, "% missingness \n"))
 
@@ -587,23 +676,14 @@ exclude_samples <- function(
   # Identify samples to exclude based on missing data threshold
   excluded_samples <- names(missing_percentages[missing_percentages > VAR_missing_pct])
 
-  # Remove identified samples from main data
-  if (length(excluded_samples) > 0) { # Check if excluded_samples is not empty
-    df <- df %>%
-      tibble::rownames_to_column("rowname") %>% # Convert rownames to column
-      dplyr::filter(!rowname %in% excluded_samples) %>% # Filter using dplyr
-      tibble::column_to_rownames("rowname") # Convert back to rownames
-  }
-
-  # If df has only one column, convert it to a data frame explicitly
-  if (ncol(df) == 1) {
-    df <- tibble::as_tibble(df)
+  # Remove identified samples from main data while preserving data.frame class and rownames
+  if (length(excluded_samples) > 0) {
+    df <- df[!(rownames(df) %in% excluded_samples), , drop = FALSE]
   }
 
   # Report excluded samples
   cat(paste0("## Exclusion samples: excluded ", length(excluded_samples), " sample(s) \n"))
 
-  # Filter df_meta_samples if provided
   return(list(df = df, id_samples_exclude = excluded_samples))
 }
 
@@ -798,8 +878,8 @@ impute_data <- function(
 #'
 #' @return A list containing:
 #' \item{df}{The transformed data frame with the applied method.}
-#' \item{transformation_method}{The label of the applied transformation method.}
-#' \item{centre_scale}{A label indicating whether the data was centered and scaled (TRUE or NA).}
+#' \item{transformation_method}{Character label of the applied transformation method, or \code{"FALSE"} if skipped.}
+#' \item{centre_scale}{Character label (\code{"TRUE"} or \code{"FALSE"}) indicating whether the transformation centered and scaled the data.}
 #' If conditions are not met for the specified transformation method, the original data frame will be returned in the list.
 #' @export
 transform_data <- function(
@@ -824,9 +904,9 @@ transform_data <- function(
   }
   ## Log10 ====
   else if (transformation_method == "Log10") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* log10 not possible as negative values present. Transformation will be skipped.\n")
-      return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* log10 not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10 \n")
       fun_scale <- function(.x) scale(log10(.x)) # log-transform and scale
@@ -836,9 +916,9 @@ transform_data <- function(
   }
   ## Log10Capped ====
   else if (transformation_method == "Log10Capped") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* Log10Capped not possible as negative values present. Transformation will be skipped.\n")
-      return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* Log10Capped not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10Capped \n")
       fun_scale <- function(.x) {
@@ -852,9 +932,9 @@ transform_data <- function(
 
   ## Log10ExclExtremes ====
   else if (transformation_method == "Log10ExclExtremes") {
-    if (any(df < 0, na.rm = TRUE)) {
-      cat("* Log10ExclExtremes not possible as negative values present. Transformation will be skipped.\n")
-      return(list(df = df, transformation_method = FALSE, centre_scale = FALSE))
+    if (any(df <= 0, na.rm = TRUE)) {
+      cat("* Log10ExclExtremes not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10ExclExtremes \n")
       fun_scale <- function(.x) {
@@ -1154,61 +1234,108 @@ outlier_pca_lof <- function(
   ))
 }
 
-#' Filter Samples Based on Case Control Criteria
+#' Filter Samples Based on Case-Control Matched-Set Validity
 #'
-#' This function filters the samples in the provided data frame based on case control criteria.
-#' It excludes individuals without a matched caseset and those matched casesets with
-#' more than two individuals. It also provides information on excluded samples.
+#' Filters samples in \code{df} and \code{df_meta_samples} to retain only valid
+#' matched case-control sets among samples present in \code{df}. Rows with
+#' \code{NA} in \code{col_case_control} are always excluded (never grouped into
+#' a matched set).
+#'
+#' When \code{col_case_status} is supplied (recommended), a matched set is
+#' retained if and only if it contains at least two distinct non-\code{NA}
+#' status values (i.e., at least one case and at least one control), supporting
+#' 1:1, 1:2, and general 1:M matched designs while dropping degenerate sets such
+#' as 0-case/2-control sets left behind after outlier exclusion. When
+#' \code{col_case_status} is \code{NULL}, sets with fewer than 2 samples are
+#' dropped and sets of size \code{>= 2} are retained with a warning.
 #'
 #' @param df A data frame containing feature data where rows represent samples and columns represent features.
-#' @param df_meta_samples A data frame containing sample metadata with at least the column specified by `col_case_control`.
-#' @param col_case_control A string specifying the column name in `df_meta_samples` that indicates case control groups.
-#' @param col_samples A string specifying the column name in `df_meta_samples` to use for sample filtering (e.g., ID column).
+#' @param df_meta_samples A data frame containing sample metadata with at least the columns specified by \code{col_case_control} and \code{col_samples}.
+#' @param col_case_control A string specifying the column name in \code{df_meta_samples} that contains matched case-control set IDs.
+#' @param col_samples A string specifying the column name in \code{df_meta_samples} containing sample IDs matching \code{rownames(df)}.
+#' @param col_case_status Optional string specifying the column name in \code{df_meta_samples} containing case/control status (e.g., \code{1}/\code{0} or \code{"case"}/\code{"control"}). Default is \code{NULL}.
 #'
 #' @return A list containing:
-#'   - `filtered_df`: The filtered feature data frame.
-#'   - `filtered_samples`: The filtered sample data frame.
-#'   - `excluded_ids`: A vector of IDs of excluded samples.
+#' \describe{
+#'   \item{df}{The filtered feature data frame (preserving rownames and 1-column data frame structure).}
+#'   \item{df_meta_samples}{The filtered sample metadata data frame.}
+#'   \item{id_samples_casecontrol}{Character vector of sample IDs excluded due to invalid or incomplete matched sets.}
+#' }
 #' @export
 filter_case_control <- function(
     df,
     df_meta_samples,
     col_case_control,
-    col_samples) {
+    col_samples,
+    col_case_status = NULL) {
   cat("# Filter for case control status \n")
 
-  # Check if col_case_control is provided and exists in df_meta_samples
-  if (is.null(col_case_control)) {
-    stop("* The 'col_case_control' parameter must be provided when 'case_control' is TRUE.")
+  if (is.null(col_case_control) || !is.character(col_case_control) || length(col_case_control) != 1L) {
+    stop("* The 'col_case_control' parameter must be provided as a single column name when 'case_control' is TRUE.")
   }
   if (!col_case_control %in% colnames(df_meta_samples)) {
     stop("* The specified 'col_case_control' does not exist in 'df_meta_samples'.")
   }
+  if (is.null(col_samples) || !col_samples %in% colnames(df_meta_samples)) {
+    stop("* The specified 'col_samples' does not exist in 'df_meta_samples'.")
+  }
+  if (!is.null(col_case_status)) {
+    if (!is.character(col_case_status) || length(col_case_status) != 1L || !col_case_status %in% colnames(df_meta_samples)) {
+      stop("* The specified 'col_case_status' does not exist in 'df_meta_samples'.")
+    }
+  }
 
+  # Restrict metadata to samples actually present in df before checking matched sets
+  meta_present <- df_meta_samples[df_meta_samples[[col_samples]] %in% rownames(df), , drop = FALSE]
 
-  # identify IDs with a single match
-  id_exclusion_matchcaseset <- df_meta_samples %>%
-    dplyr::group_by(!!rlang::sym(col_case_control)) %>%
-    dplyr::count() %>%
-    dplyr::filter(n != 2) %>%
-    dplyr::pull(!!rlang::sym(col_case_control))
+  match_vals <- meta_present[[col_case_control]]
+  has_valid_match_id <- !is.na(match_vals)
 
-  id_exclusion_matchcaseset <- df_meta_samples %>%
-    dplyr::filter(!!rlang::sym(col_case_control) %in% id_exclusion_matchcaseset) %>%
-    dplyr::pull(col_samples)
+  if (!is.null(col_case_status)) {
+    status_vals <- meta_present[[col_case_status]]
+    eligible <- has_valid_match_id & !is.na(status_vals)
+    meta_elig <- meta_present[eligible, , drop = FALSE]
 
-  cat("## Excluded", length(id_exclusion_matchcaseset), "samples due to already excluded matched caseset \n")
+    if (nrow(meta_elig) > 0L) {
+      valid_sets <- meta_elig %>%
+        dplyr::group_by(!!rlang::sym(col_case_control)) %>%
+        dplyr::summarise(
+          n_status = dplyr::n_distinct(!!rlang::sym(col_case_status)),
+          .groups = "drop"
+        ) %>%
+        dplyr::filter(.data$n_status >= 2L) %>%
+        dplyr::pull(!!rlang::sym(col_case_control))
+      keep_mask <- eligible & (match_vals %in% valid_sets)
+    } else {
+      keep_mask <- rep(FALSE, nrow(meta_present))
+    }
+  } else {
+    warning(
+      "Without `col_case_status`, `filter_case_control()` drops NA matched sets and singletons (n < 2) ",
+      "while retaining all sets with n >= 2. Supply `col_case_status` to also exclude degenerate sets ",
+      "lacking at least one case and one control (e.g., 0-case/2-control sets).",
+      call. = FALSE
+    )
+    meta_elig <- meta_present[has_valid_match_id, , drop = FALSE]
+    if (nrow(meta_elig) > 0L) {
+      valid_sets <- meta_elig %>%
+        dplyr::group_by(!!rlang::sym(col_case_control)) %>%
+        dplyr::summarise(n_members = dplyr::n(), .groups = "drop") %>%
+        dplyr::filter(.data$n_members >= 2L) %>%
+        dplyr::pull(!!rlang::sym(col_case_control))
+      keep_mask <- has_valid_match_id & (match_vals %in% valid_sets)
+    } else {
+      keep_mask <- rep(FALSE, nrow(meta_present))
+    }
+  }
 
-  # filter df
-  df <- df %>%
-    dplyr::filter(!rownames(df) %in% id_exclusion_matchcaseset)
+  id_keep <- meta_present[[col_samples]][keep_mask]
+  id_exclusion_matchcaseset <- meta_present[[col_samples]][!keep_mask]
 
-  # filter df_meta_samples
-  df_meta_samples <- df_meta_samples %>%
-    dplyr::filter(!(!!rlang::sym(col_samples) %in% id_exclusion_matchcaseset))
+  cat("## Excluded", length(id_exclusion_matchcaseset), "samples due to already excluded or invalid matched caseset \n")
 
-  ## Filter feature data
-  df <- df[rownames(df) %in% df_meta_samples[[col_samples]], ]
+  df_meta_samples <- meta_present[keep_mask, , drop = FALSE]
+  df <- df[rownames(df) %in% id_keep, , drop = FALSE]
 
   return(list(df = df, df_meta_samples = df_meta_samples, id_samples_casecontrol = id_exclusion_matchcaseset))
 }

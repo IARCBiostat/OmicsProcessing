@@ -20,9 +20,14 @@ process_data(
   imputation = FALSE,
   imputation_method = NULL,
   col_LOD = NULL,
+  knn_k = 10L,
+  lcmd_log_transform = c("auto", "always", "never"),
+  rf_n_cores = 1L,
   transformation = FALSE,
   transformation_method = NULL,
   outlier = FALSE,
+  scale_pca = TRUE,
+  outlier_before_transformation = FALSE,
   plate_correction = FALSE,
   cols_listRandom = NULL,
   cols_listFixedToKeep = NULL,
@@ -30,7 +35,8 @@ process_data(
   col_HeteroSked = NULL,
   centre_scale = FALSE,
   case_control = FALSE,
-  col_case_control = NULL
+  col_case_control = NULL,
+  col_case_status = NULL
 )
 }
 \arguments{
@@ -44,11 +50,11 @@ process_data(
 
 \item{col_features}{A string specifying the column name in \code{data_meta_features} that contains feature IDs, which should match the column names of \code{data} (e.g., \code{"UNIPROT"}).}
 
-\item{save}{A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}/.}
+\item{save}{A logical for whether you want to save the feature data, plots, and exclusion info. Default is \code{FALSE}.}
 
-\item{path_out}{A string specifying the output directory where the processed data will be saved.}
+\item{path_out}{A string specifying the output directory where the processed data will be saved (created if it does not exist).}
 
-\item{path_outliers}{A string specifying the output directory where outlier information will be saved.}
+\item{path_outliers}{A string specifying the output directory where outlier plots and exclusion info will be saved (defaults to \code{path_out} when \code{NULL}).}
 
 \item{exclusion_extreme_feature}{A logical flag indicating whether to exclude features with extreme missingness. Default is \code{FALSE}.}
 
@@ -64,11 +70,21 @@ process_data(
 
 \item{col_LOD}{A string specifying the column name in \code{data_meta_features} that contains the limit of detection (LOD) values, required if \code{imputation_method} is \code{"LOD"}.}
 
+\item{knn_k}{Positive integer number of nearest neighboring features forwarded to \code{\link{impute_data}} when \code{imputation_method = "KNN"}. Default is \code{10L}.}
+
+\item{lcmd_log_transform}{Character string (\code{"auto"}, \code{"always"}, or \code{"never"}) forwarded to \code{\link{impute_data}} when \code{imputation_method = "LCMD"}. Default is \code{"auto"}.}
+
+\item{rf_n_cores}{Positive integer number of CPU cores forwarded to \code{\link{impute_data}} when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).}
+
 \item{transformation}{A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.}
 
 \item{transformation_method}{A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.}
 
 \item{outlier}{A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.}
+
+\item{scale_pca}{Logical; forwarded to \code{\link{outlier_pca_lof}} when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.}
+
+\item{outlier_before_transformation}{Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).}
 
 \item{plate_correction}{Logical; if \code{TRUE}, performs linear mixed-model
 plate/batch correction via \code{\link[=normalization_residualMixedModels]{normalization_residualMixedModels()}}. For each
@@ -107,7 +123,9 @@ modelled via \code{nlme::lme()}. Default is \code{NULL}.}
 
 \item{case_control}{A logical flag indicating whether the data are case-control and if matched samples should be handled accordingly. Default is \code{FALSE}.}
 
-\item{col_case_control}{A string specifying the column name in \code{data_meta_samples} that contains case-control matching information (e.g., \code{"Match_Caseset"}).}
+\item{col_case_control}{A string specifying the column name in \code{data_meta_samples} that contains matched case-control set IDs (e.g., \code{"Match_Caseset"}).}
+
+\item{col_case_status}{Optional string specifying the column name in \code{data_meta_samples} containing case/control status (e.g., \code{"case_status"} or \code{"case_ctrl"}). When provided, a matched set is retained only if it contains at least one case and at least one control (supporting 1:1, 1:2, and 1:M matching while dropping degenerate 0-case or 0-control sets). Default is \code{NULL}.}
 }
 \value{
 A list containing the processed feature data (\code{df_features}),
