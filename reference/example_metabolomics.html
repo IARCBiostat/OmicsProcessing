@@ -17,7 +17,7 @@ clustering) as well as matched case-control handling in process_data()."></head>
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,7 @@ clustering) as well as matched case-control handling in process_data()."></head>
     <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -72,44 +73,20 @@ clustering) as well as matched case-control handling in <code><a href="process_d
 
     <div class="section level2">
     <h2 id="format">Format<a class="anchor" aria-label="anchor" href="#format"></a></h2>
-    <p>A data frame with 216 rows and 41 variables:</p><dl><dt>sample_id</dt>
-<dd><p>Character sample identifier (<code>"sQC_01"</code>–<code>"sQC_36"</code> for QC samples, <code>"Sample_001"</code>–<code>"Sample_180"</code> for study samples).</p></dd>
-
-<dt>sample_type</dt>
-<dd><p>Character sample type (<code>"sQC"</code> for pooled QC samples, <code>"Sample"</code> for study samples).</p></dd>
-
-<dt>is_qc</dt>
-<dd><p>Logical indicator for QC samples.</p></dd>
-
-<dt>batch</dt>
-<dd><p>Factor with 3 levels (<code>"Batch1"</code>–<code>"Batch3"</code>).</p></dd>
-
-<dt>plate</dt>
-<dd><p>Factor with 6 levels (<code>"Plate1"</code>–<code>"Plate6"</code>, two plates per batch).</p></dd>
-
-<dt>run_order</dt>
-<dd><p>Integer acquisition/injection order (<code>1</code> to <code>216</code>).</p></dd>
-
-<dt>case_status</dt>
-<dd><p>Integer case indicator (<code>1</code> = case, <code>0</code> = control) for study samples; <code>NA</code> for QC samples.</p></dd>
-
-<dt>case_control_match</dt>
-<dd><p>Character matched pair identifier (<code>"Pair_01"</code>–<code>"Pair_90"</code>, one case and one control per pair) for study samples; <code>NA</code> for QC samples.</p></dd>
-
-<dt>center</dt>
-<dd><p>Factor study centre (<code>"C1"</code>–<code>"C3"</code>) for study samples; <code>NA</code> for QC samples.</p></dd>
-
-<dt>sex</dt>
-<dd><p>Factor (<code>"F"</code>, <code>"M"</code>) for study samples; <code>NA</code> for QC samples.</p></dd>
-
-<dt>age</dt>
-<dd><p>Numeric age in years for study samples; <code>NA</code> for QC samples.</p></dd>
-
-<dt>mass@rt columns</dt>
-<dd><p>30 numeric raw-intensity feature columns named in <code>"mass@rt"</code> format, including high-missingness features (&gt;55% NA), moderate MAR/MNAR missingness, run-order drift, batch/plate shifts, and co-eluting RT clusters.</p></dd>
-
-
-</dl></div>
+    <p>A data frame with 216 rows and 41 variables (11 metadata columns and
+30 <code>mass@rt</code> feature columns):</p><ul><li><p><code>sample_id</code>: Character sample identifier (<code>"sQC_01"</code>–<code>"sQC_36"</code> for QC samples, <code>"Sample_001"</code>–<code>"Sample_180"</code> for study samples).</p></li>
+<li><p><code>sample_type</code>: Character sample type (<code>"sQC"</code> for pooled QC samples, <code>"Sample"</code> for study samples).</p></li>
+<li><p><code>is_qc</code>: Logical indicator for QC samples.</p></li>
+<li><p><code>batch</code>: Factor with 3 levels (<code>"Batch1"</code>–<code>"Batch3"</code>).</p></li>
+<li><p><code>plate</code>: Factor with 6 levels (<code>"Plate1"</code>–<code>"Plate6"</code>, two plates per batch).</p></li>
+<li><p><code>run_order</code>: Integer acquisition/injection order (<code>1</code> to <code>216</code>).</p></li>
+<li><p><code>case_status</code>: Integer case indicator (<code>1</code> = case, <code>0</code> = control) for study samples; <code>NA</code> for QC samples.</p></li>
+<li><p><code>case_control_match</code>: Character matched pair identifier (<code>"Pair_01"</code>–<code>"Pair_90"</code>, one case and one control per pair) for study samples; <code>NA</code> for QC samples.</p></li>
+<li><p><code>center</code>: Factor study centre (<code>"C1"</code>–<code>"C3"</code>) for study samples; <code>NA</code> for QC samples.</p></li>
+<li><p><code>sex</code>: Factor (<code>"F"</code>, <code>"M"</code>) for study samples; <code>NA</code> for QC samples.</p></li>
+<li><p><code>age</code>: Numeric age in years for study samples; <code>NA</code> for QC samples.</p></li>
+<li><p><code>mass@rt</code> columns: 30 numeric raw-intensity feature columns named in <code>"mass@rt"</code> format, including high-missingness features (&gt;55% NA), moderate MAR/MNAR missingness, run-order drift, batch/plate shifts, and co-eluting RT clusters.</p></li>
+</ul></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Reproducible generation code is implemented in <code><a href="build_omics_synthetic.html">build_omics_synthetic()</a></code> and
@@ -125,7 +102,7 @@ invoked in <code>data-raw/example_data.R</code>.</p>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Vivian Viallon, Lee Matthew, Ali Farnudi.</p>
+  <p>Developed by Vivian Viallon, Matthew Lee, Ali Farnudi.</p>
 </div>
 
 <div class="pkgdown-footer-right">

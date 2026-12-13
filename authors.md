@@ -4,7 +4,7 @@
 
 - **Vivian Viallon**. Author.
 
-- **Lee Matthew**. Author.
+- **Matthew Lee**. Author.
 
 - **Ali Farnudi**. Author, maintainer.
 
@@ -13,14 +13,14 @@
 Source:
 [`DESCRIPTION`](https://github.com/IARCBiostat/OmicsProcessing/blob/main/DESCRIPTION)
 
-Viallon V, Matthew L, Farnudi A (2026). *OmicsProcessing:
-OmicsProcessing*. R package version 1.3.0,
+Viallon V, Lee M, Farnudi A (2026). *OmicsProcessing: Pre-Analysis
+Processing Workflows for Omics Data*. R package version 1.3.1,
 <https://iarcbiostat.github.io/OmicsProcessing>.
 
     @Manual{,
-      title = {OmicsProcessing: OmicsProcessing},
-      author = {Vivian Viallon and Lee Matthew and Ali Farnudi},
+      title = {OmicsProcessing: Pre-Analysis Processing Workflows for Omics Data},
+      author = {Vivian Viallon and Matthew Lee and Ali Farnudi},
       year = {2026},
-      note = {R package version 1.3.0},
+      note = {R package version 1.3.1},
       url = {https://iarcbiostat.github.io/OmicsProcessing},
     }

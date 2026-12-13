@@ -126,7 +126,6 @@ The function proceeds in two steps:
 
 [`resolve_target_cols`](https://iarcbiostat.github.io/OmicsProcessing/reference/resolve_target_cols.md),
 [`parse_mass_rt`](https://iarcbiostat.github.io/OmicsProcessing/reference/parse_mass_rt.md),
-`cluster_hierarchical`,
 [`get_features_representatives_based_on_scores`](https://iarcbiostat.github.io/OmicsProcessing/reference/get_features_representatives_based_on_scores.md),
 [`cluster_features_based_on_correlations`](https://iarcbiostat.github.io/OmicsProcessing/reference/cluster_features_based_on_correlations.md)
 

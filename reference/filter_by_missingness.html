@@ -9,7 +9,7 @@ missingness thresholds. Supports iterative refinement until stable."></head><bod
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,6 +31,7 @@ missingness thresholds. Supports iterative refinement until stable."></head><bod
     <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
   </ul></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
+<li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/developer-guidelines.html">Contributing</a></li>
       </ul><ul class="navbar-nav"><li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json"></form></li>
@@ -84,17 +85,17 @@ missingness thresholds. Supports iterative refinement until stable.</p>
 
 <dt id="arg-target-cols">target_cols<a class="anchor" aria-label="anchor" href="#arg-target-cols"></a></dt>
 <dd><p>Character vector of target columns used for missingness
-#' filtering. Non-target columns are always retained in the output and are
-#' not considered when calculating row or column missingness thresholds.
-#' If <code>NULL</code>, target columns are resolved automatically using
-#' <code><a href="resolve_target_cols.html">resolve_target_cols()</a></code>.</p></dd>
+filtering. Non-target columns are always retained in the output and are
+not considered when calculating row or column missingness thresholds.
+If <code>NULL</code>, target columns are resolved automatically using
+<code><a href="resolve_target_cols.html">resolve_target_cols()</a></code>.</p></dd>
 
 
 <dt id="arg-is-qc">is_qc<a class="anchor" aria-label="anchor" href="#arg-is-qc"></a></dt>
 <dd><p>Logical vector the same length as <code>nrow(df)</code> indicating QC
-#' rows. Rows where <code>is_qc</code> is <code>TRUE</code> are always retained in the output and
-#' are excluded from all row and column missingness calculations used for
-#' filtering thresholds. If <code>NULL</code>, all rows are treated as non-QC rows.</p></dd>
+rows. Rows where <code>is_qc</code> is <code>TRUE</code> are always retained in the output and
+are excluded from all row and column missingness calculations used for
+filtering thresholds. If <code>NULL</code>, all rows are treated as non-QC rows.</p></dd>
 
 
 <dt id="arg-filter-order">filter_order<a class="anchor" aria-label="anchor" href="#arg-filter-order"></a></dt>
@@ -213,7 +214,7 @@ missingness thresholds. Supports iterative refinement until stable.</p>
 
 
     <footer><div class="pkgdown-footer-left">
-  <p>Developed by Vivian Viallon, Lee Matthew, Ali Farnudi.</p>
+  <p>Developed by Vivian Viallon, Matthew Lee, Ali Farnudi.</p>
 </div>
 
 <div class="pkgdown-footer-right">

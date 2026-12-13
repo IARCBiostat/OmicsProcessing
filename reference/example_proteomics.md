@@ -17,48 +17,32 @@ data(example_proteomics)
 
 ## Format
 
-A data frame with 210 rows and 48 variables:
+A data frame with 210 rows and 48 variables (8 metadata columns and 40
+UniProt protein columns):
 
-- sample_id:
+- `sample_id`: Character sample identifier (`"PROT_001"`–`"PROT_210"`).
 
-  Character sample identifier (`"PROT_001"`–`"PROT_210"`).
+- `subcohort`: Logical indicator for membership in the random subcohort
+  (`140` `TRUE`, `70` `FALSE`).
 
-- subcohort:
+- `case_status`: Integer incident case indicator (`90` cases total: `20`
+  inside the subcohort and `70` outside; `120` non-cases).
 
-  Logical indicator for membership in the random subcohort (`140`
-  `TRUE`, `70` `FALSE`).
+- `batch`: Factor with 3 levels (`"Batch1"`–`"Batch3"`).
 
-- case_status:
+- `plate`: Factor with 6 levels (`"Plate1"`–`"Plate6"`, two plates per
+  batch).
 
-  Integer incident case indicator (`90` cases total: `20` inside the
-  subcohort and `70` outside; `120` non-cases).
+- `center`: Factor study centre (`"C1"`–`"C3"`).
 
-- batch:
+- `sex`: Factor (`"F"`, `"M"`).
 
-  Factor with 3 levels (`"Batch1"`–`"Batch3"`).
+- `age`: Numeric age in years.
 
-- plate:
-
-  Factor with 6 levels (`"Plate1"`–`"Plate6"`, two plates per batch).
-
-- center:
-
-  Factor study centre (`"C1"`–`"C3"`).
-
-- sex:
-
-  Factor (`"F"`, `"M"`).
-
-- age:
-
-  Numeric age in years.
-
-- UniProt columns:
-
-  40 numeric Olink NPX-scale protein columns named by UniProt accession
-  (e.g., `P01375`, `P05231`), including high-missingness proteins (\>55%
-  NA), left-censored below-LOD missingness, plate/batch shifts, and 3
-  injected sample outliers.
+- UniProt columns: 40 numeric Olink NPX-scale protein columns named by
+  UniProt accession (e.g., `P01375`, `P05231`), including
+  high-missingness proteins (\>55% NA), left-censored below-LOD
+  missingness, plate/batch shifts, and 3 injected sample outliers.
 
 ## Details
 

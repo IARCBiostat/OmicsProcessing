@@ -160,10 +160,6 @@ reference](https://iarcbiostat.github.io/OmicsProcessing/reference/index.md).
   : Parse mass/retention-time strings
 - [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_omics_distributions.md)
   : Plot feature values by run order for reference and comparison data
-- [`plot_scatter_omics_feature()`](https://iarcbiostat.github.io/OmicsProcessing/reference/plot_scatter_omics_feature.md)
-  : Plot feature intensities across run order
-- [`prepare_df_long()`](https://iarcbiostat.github.io/OmicsProcessing/reference/prepare_df_long.md)
-  : Prepare long-format data for feature plots
 - [`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md)
   : Process feature data
 - [`register_cluster()`](https://iarcbiostat.github.io/OmicsProcessing/reference/register_cluster.md)
@@ -179,7 +175,7 @@ reference](https://iarcbiostat.github.io/OmicsProcessing/reference/index.md).
 - [`transform_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/transform_data.md)
   : Apply Data Transformation to Data Frame
 - [`unregister_cluster()`](https://iarcbiostat.github.io/OmicsProcessing/reference/unregister_cluster.md)
-  : Unregister a parallel cluster used for parallel processing.
+  : Unregister a parallel cluster used for parallel processing
 
 # Articles
 

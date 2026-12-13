@@ -141,32 +141,42 @@ outliers removed for that stratum).
 ## Examples
 
 ``` r
+set.seed(1)
+df <- data.frame(
+  f1 = c(stats::rlnorm(39, 4, 0.2), 5000, stats::rlnorm(40, 4, 0.2)),
+  f2 = c(stats::rlnorm(39, 4, 0.2), 5000, stats::rlnorm(40, 4, 0.2)),
+  batch = rep(c("A", "B"), each = 40)
+)
+rownames(df) <- paste0("s", seq_len(nrow(df)))
+
 # 1) No stratification
-remove_outliers(
+res1 <- remove_outliers(
   df,
-  target_cols = c("f1","f2"),
+  target_cols = c("f1", "f2"),
   impute_method = "half-min-value"
 )
-#> Error in rep(FALSE, nrow(df)): invalid 'times' argument
+#> # Outlier exclusion using PCA and LOF 
 
 # 2) Stratify by a column in df
-remove_outliers(
+res2 <- remove_outliers(
   df,
-  target_cols = c("f1","f2"),
+  target_cols = c("f1", "f2"),
   strata = "batch",
   impute_method = "half-min-value"
 )
-#> Error in rep(FALSE, nrow(df)): invalid 'times' argument
+#> # Outlier exclusion using PCA and LOF 
+#> # Outlier exclusion using PCA and LOF 
 
 # 3) Stratify by an external vector
-my_strata <- c("A", "A", "B", "B", "B", "C", "C")
-remove_outliers(
+my_strata <- rep(c("G1", "G2"), each = 40)
+res3 <- remove_outliers(
   df,
-  target_cols = c("f1","f2"),
-  strata = grp,
+  target_cols = c("f1", "f2"),
+  strata = my_strata,
   impute_method = "half-min-value"
 )
-#> Error in rep(FALSE, nrow(df)): invalid 'times' argument
+#> # Outlier exclusion using PCA and LOF 
+#> # Outlier exclusion using PCA and LOF 
 
 # 4) Stratum with all-NA target columns -> triggers global temporary imputation (warning)
 # \donttest{
