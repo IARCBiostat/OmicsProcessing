@@ -8,7 +8,6 @@ Authors@R: c(
     person("Matthew", "Lee", email = "matthewlee821@gmail.com", role = c("aut")),
     person("Ali", "Farnudi", email = "farnudia@iarc.who.int", role = c("aut", "cre"))
     )
-Maintainer: Matthew Lee <matthewlee821@gmail.com>
 Description: A package for the pre-analysis processing of omics data.
 License: GPL (>= 3)
 URL: https://iarcbiostat.github.io/OmicsProcessing, https://github.com/IARCBiostat/OmicsProcessing
@@ -51,7 +50,7 @@ Remotes:
   bioc::pcaMethods,
   privefl/bigutilsr
 Depends:
-    R (>= 4.1.0)
+    R (>= 4.5.0)
 Suggests: 
     testthat (>= 3.0.0),
     knitr,
