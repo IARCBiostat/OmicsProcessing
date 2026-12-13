@@ -2,7 +2,7 @@
 % Please edit documentation in R/general.R
 \name{check_dataframe_validity}
 \alias{check_dataframe_validity}
-\title{Validate a Data Frame for LCMD Imputation}
+\title{Validate a Numeric Data Frame for Omics Processing}
 \usage{
 check_dataframe_validity(df)
 }
@@ -14,5 +14,6 @@ TRUE if the input passes all checks; otherwise throws an error.
 }
 \description{
 Ensures the input is a data frame with at least 1 column, 2 rows,
-and that all columns are numeric.
+and that all columns are numeric. Used across imputation and outlier
+detection routines.
 }

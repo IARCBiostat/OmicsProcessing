@@ -68,7 +68,11 @@ process_data(
 
 \item{transformation_method}{A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.}
 
-\item{outlier}{A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.}
+\item{outlier}{A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.
+Detection is done by \code{\link[=outlier_pca_lof]{outlier_pca_lof()}}, which from version 1.4.0 scales
+features to unit variance before PCA. The excluded samples can therefore
+differ from those excluded by version 1.3.1 or earlier; see the
+"Behaviour change" section of \code{\link[=outlier_pca_lof]{outlier_pca_lof()}}.}
 
 \item{plate_correction}{Logical; if \code{TRUE}, performs linear mixed-model
 plate/batch correction via \code{\link[=normalization_residualMixedModels]{normalization_residualMixedModels()}}. For each

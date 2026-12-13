@@ -32,11 +32,15 @@ export(run_lcmd_imputation)
 export(run_rf_imputation)
 export(transform_data)
 export(unregister_cluster)
-importFrom(ClustOfVar,cutreevar)
-importFrom(ClustOfVar,hclustvar)
+importFrom(ClustOfVar,
+  cutreevar,
+  hclustvar
+)
 importFrom(FactoMineR,PCA)
-importFrom(dplyr,all_of)
-importFrom(dplyr,select)
+importFrom(dplyr,
+  all_of,
+  select
+)
 importFrom(magrittr,"%>%")
 importFrom(stats,cor)
 importFrom(tibble,new_tibble)
