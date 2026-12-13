@@ -154,9 +154,11 @@ remove_outliers <- function(df,
         impute_method <- match.arg(impute_method, choices = c("half-min-value", "median"))
     }
 
+    # The half-min input check runs once on all non-QC rows (below), so the
+    # per-stratum imputation uses the unchecked helper to avoid repeating it.
     apply_temp_imputation <- function(sub_df) {
         if (identical(impute_method, "half-min-value")) {
-            impute_with_half_min(sub_df)
+            fill_with_half_min(sub_df)
         } else {
             impute_with_median(sub_df)
         }
@@ -212,6 +214,10 @@ remove_outliers <- function(df,
                 paste(names(cols_all_na_glob)[cols_all_na_glob], collapse = ", "),
                 ". Temporary imputation (`", impute_method, "`) cannot proceed."
             )
+        }
+
+        if (identical(impute_method, "half-min-value")) {
+            warn_half_min_negative(tgt_non_qc, names(tgt_non_qc))
         }
 
         # Scan strata: if any (stratum, col) is all NA (non-QC rows within stratum), we flip to global imputation
@@ -355,11 +361,13 @@ impute_with_median <- function(df, cols = NULL) {
 #' @details
 #' Half-minimum imputation assumes **strictly positive** raw-scale measurements
 #' with left-censored missingness (below the limit of detection). When any
-#' selected numeric column contains values `<= 0` (for example log-transformed
-#' intensities, z-scores, or Olink NPX values), `0.5 * min` places imputed values
-#' *above* the observed minimum (`0.5 * (-4) = -2`), so a warning is emitted
-#' advising median or model-based imputation instead. Entirely missing columns
-#' are left as `NA` with a warning rather than filled with `Inf`.
+#' selected numeric column contains negative values (for example
+#' log-transformed intensities, z-scores, or Olink NPX values), `0.5 * min`
+#' places imputed values *above* the observed minimum (`0.5 * (-4) = -2`), so a
+#' warning is emitted advising median or model-based imputation instead.
+#' Columns whose minimum is exactly `0` are imputed with `0` and do not trigger
+#' the warning. Entirely missing columns are left as `NA` with a warning rather
+#' than filled with `Inf`.
 #'
 #' @param df A data frame containing numeric columns to impute.
 #' @param cols Optional. A character vector of column names to impute. If `NULL`, all numeric columns are imputed.
@@ -402,32 +410,56 @@ impute_with_half_min <- function(df, cols = NULL) {
             )
         }
 
-        nonpos_cols <- vapply(
-            target_names[!all_na_cols],
-            function(nm) {
-                vals <- df[[nm]]
-                is.numeric(vals) && min(vals, na.rm = TRUE) <= 0
-            },
-            logical(1)
-        )
-        if (any(nonpos_cols)) {
-            bad_names <- names(nonpos_cols)[nonpos_cols]
-            preview <- if (length(bad_names) > 5L) {
-                paste0(paste(bad_names[1:5], collapse = ", "), ", ... (", length(bad_names), " total)")
-            } else {
-                paste(bad_names, collapse = ", ")
-            }
-            warning(
-                "`impute_with_half_min()` encountered non-positive values (<= 0) in column(s): ",
-                preview,
-                ". Half-minimum imputation is intended for strictly positive raw-scale data; ",
-                "on negative or log/NPX-scale features `0.5 * min` places imputed values above ",
-                "the minimum. Consider `impute_method = \"median\"` instead.",
-                call. = FALSE
-            )
-        }
+        warn_half_min_negative(df, target_names[!all_na_cols])
     }
 
+    fill_with_half_min(df, cols)
+}
+
+
+#' Warn once about columns where half-minimum imputation is inappropriate
+#'
+#' Emits a single warning listing the columns in `target_names` whose minimum
+#' is negative. Entirely missing and non-numeric columns are ignored.
+#'
+#' @noRd
+warn_half_min_negative <- function(df, target_names) {
+    negative_cols <- vapply(
+        target_names,
+        function(nm) {
+            vals <- df[[nm]]
+            is.numeric(vals) && !all(is.na(vals)) && min(vals, na.rm = TRUE) < 0
+        },
+        logical(1)
+    )
+    if (any(negative_cols)) {
+        bad_names <- target_names[negative_cols]
+        preview <- if (length(bad_names) > 5L) {
+            paste0(paste(bad_names[1:5], collapse = ", "), ", ... (", length(bad_names), " total)")
+        } else {
+            paste(bad_names, collapse = ", ")
+        }
+        warning(
+            "Half-minimum imputation encountered negative values in column(s): ",
+            preview,
+            ". It is intended for strictly positive raw-scale data; with a negative ",
+            "minimum, `0.5 * min` places imputed values above the minimum. ",
+            "Consider median imputation instead (`impute_method = \"median\"` in ",
+            "`remove_outliers()`).",
+            call. = FALSE
+        )
+    }
+    invisible(NULL)
+}
+
+
+#' Half-minimum imputation without input checks
+#'
+#' Worker behind [impute_with_half_min()]. Entirely missing columns are left
+#' as `NA`.
+#'
+#' @noRd
+fill_with_half_min <- function(df, cols = NULL) {
     impute_col <- function(x) {
         if (all(is.na(x))) {
             return(x)

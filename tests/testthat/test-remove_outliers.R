@@ -516,17 +516,31 @@ test_that("remove_outliers forwards scale_pca and handles small strata (5 <= n <
   expect_false("S_01" %in% res_unscaled$excluded_ids)
 })
 
-test_that("impute_with_half_min warns on non-positive values and skips all-NA columns safely", {
+test_that("impute_with_half_min warns on negative values and skips all-NA columns safely", {
   df_neg <- data.frame(
     npx = c(-4.0, -2.0, NA, 1.5),
     zero_col = c(0.0, 2.0, NA, 5.0),
     pos_col = c(4.0, 8.0, NA, 12.0)
   )
+  # Only the column with a negative minimum is reported; a zero minimum is not
   expect_warning(
     out <- impute_with_half_min(df_neg),
-    "non-positive values \\(<= 0\\) in column\\(s\\): npx, zero_col"
+    "negative values in column\\(s\\): npx\\."
   )
   expect_equal(out$pos_col[3], 2.0)
+  expect_equal(out$zero_col[3], 0)
+
+  # A minimum of exactly zero produces no warning
+  expect_no_warning(
+    out_zero <- impute_with_half_min(df_neg, cols = c("zero_col", "pos_col"))
+  )
+  expect_equal(out_zero$zero_col[3], 0)
+
+  # Unknown columns are rejected
+  expect_error(
+    impute_with_half_min(df_neg, cols = c("npx", "nope")),
+    "Column\\(s\\) not found in `df`: nope"
+  )
 
   # Positive-only subset produces no warning
   expect_no_warning(
@@ -542,4 +556,34 @@ test_that("impute_with_half_min warns on non-positive values and skips all-NA co
   )
   expect_true(all(is.na(out_na$a)))
   expect_equal(out_na$b, c(2, 1))
+})
+
+test_that("remove_outliers warns once about negative values with stratified half-min imputation", {
+  set.seed(42)
+  n <- 60
+  df <- data.frame(
+    f1 = rnorm(n),
+    f2 = rnorm(n),
+    f3 = rnorm(n, mean = 100),
+    batch = rep(c("A", "B", "C"), each = n / 3)
+  )
+  rownames(df) <- sprintf("S_%02d", seq_len(n))
+  df$f1[c(2, 25, 45)] <- NA
+
+  warnings_seen <- character()
+  withCallingHandlers(
+    remove_outliers(
+      df,
+      target_cols = c("f1", "f2", "f3"),
+      strata = "batch",
+      impute_method = "half-min-value"
+    ),
+    warning = function(w) {
+      warnings_seen <<- c(warnings_seen, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }
+  )
+  negative_warnings <- grep("negative values in column", warnings_seen, value = TRUE)
+  expect_length(negative_warnings, 1L)
+  expect_match(negative_warnings, "f1, f2\\.")
 })
