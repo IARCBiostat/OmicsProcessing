@@ -225,9 +225,41 @@ sum(is.na(df_rf_lcmd_hybrid$hybrid_rf_lcmd[, target_cols]))
 
 ### Parallelising the RF step (`missForest`)
 
-`run_rf_imputation()` manages cluster registration automatically when you
-set `parallelize = "variables"` (or `"forests"`) and `n_cores` inside
-`control_RF`:
+Parallel execution needs **two** entries in `control_RF`: `parallelize`
+(`"variables"` or `"forests"`) and `n_cores` above 1. `n_cores` defaults to
+`1`, so setting `parallelize` on its own does not run in parallel:
+
+```{r parallel-rf-missing-cores, eval = FALSE}
+# Runs sequentially and gives a warning: n_cores was not set
+imputed_not_parallel <- hybrid_imputation(
+  log_transformed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", log_transformed_df$sample_type),
+  control_RF = list(parallelize = "variables")
+)
+#> Warning: `parallelize = "variables"` was requested but `n_cores` is not set
+#> to a value above 1, so missForest runs sequentially. Set `n_cores` in
+#> `control_RF` to run in parallel, for example `n_cores = 4`.
+
+# Runs in parallel on 4 workers
+imputed_parallel_4 <- hybrid_imputation(
+  log_transformed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", log_transformed_df$sample_type),
+  control_RF = list(parallelize = "variables", n_cores = 4)
+)
+```
+
+> **Behaviour change in version 1.4.0.** In version 1.3.1 and earlier,
+> `n_cores` defaulted to all detected cores, so `parallelize` alone was enough.
+> The default is now `1` because the detected count is the whole machine, which
+> on a shared cluster is more than your job was allocated. To get the previous
+> behaviour on your own machine, pass `n_cores = parallel::detectCores()`. On a
+> cluster, pass the number of cores your job requested, for example
+> `n_cores = as.integer(Sys.getenv("SLURM_CPUS_PER_TASK"))` under SLURM.
+
+`run_rf_imputation()` registers the workers and releases them when it
+finishes, including when the imputation fails. A fuller example:
 
 ```{r parallel-rf, eval = FALSE}
 ctrl_parallel_RF <- list(
@@ -255,6 +287,9 @@ Guidance:
 * Use `parallelize = "variables"` for many features; `"forests"` spreads
   trees instead.
 * Keep `ntree` reasonable when parallelising to avoid memory pressure.
+* `n_cores` is capped at the number of target columns.
+* Parallel runs are not reproducible from a seed. To reproduce a result
+  exactly, run sequentially.
 
 Tips:
 

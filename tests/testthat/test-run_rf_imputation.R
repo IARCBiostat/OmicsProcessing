@@ -89,15 +89,38 @@ test_that("returns NA for OOB when not available", {
 
 test_that("run_rf_imputation defaults n_cores to 1 and handles n_cores = NA_integer_ safely", {
     df <- generate_test_df(n = 20, na_frac = 0.2)$df
-    expect_message(
-        res_default <- run_rf_imputation(
-            df,
-            target_cols = c("A", "B", "C"),
-            control_RF = list(parallelize = "variables", ntree = 10, maxiter = 1, verbose = FALSE)
+    # Asking for parallel execution without n_cores warns and runs sequentially
+    expect_warning(
+        expect_message(
+            res_default <- run_rf_imputation(
+                df,
+                target_cols = c("A", "B", "C"),
+                control_RF = list(parallelize = "variables", ntree = 10, maxiter = 1, verbose = FALSE)
+            ),
+            "sequential mode"
         ),
-        "sequential mode"
+        "`parallelize = \"variables\"` was requested but `n_cores` is not set"
     )
     expect_false(anyNA(res_default$imputed))
+
+    # The same applies when n_cores is given as 1
+    expect_warning(
+        suppressMessages(run_rf_imputation(
+            df,
+            target_cols = c("A", "B", "C"),
+            control_RF = list(parallelize = "forests", n_cores = 1, ntree = 10, maxiter = 1, verbose = FALSE)
+        )),
+        "`parallelize = \"forests\"` was requested"
+    )
+
+    # A default (sequential) call stays quiet
+    expect_no_warning(
+        suppressMessages(run_rf_imputation(
+            df,
+            target_cols = c("A", "B", "C"),
+            control_RF = list(ntree = 10, maxiter = 1, verbose = FALSE)
+        ))
+    )
 
     expect_message(
         res_na <- run_rf_imputation(

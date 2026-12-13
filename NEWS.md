@@ -27,8 +27,9 @@
   use the same seed with `oob_metric = "mse"`, `oobe_threshold = 0.1` and
   `control_LCMD = list(mode = "overall")`.
 * `run_rf_imputation()`: `oob` is now NRMSE; the raw MSE is returned as
-  `oob_mse`. `n_cores` defaults to `1`, so parallel execution needs both
-  `parallelize` and `n_cores`.
+  `oob_mse`. `n_cores` defaults to `1` (previously all detected cores), so
+  parallel execution needs both `parallelize` and `n_cores`. Setting
+  `parallelize` alone runs sequentially and gives a warning.
 * `impute_data("KNN")` now uses a standardised, distance-weighted KNN written
   in this package instead of `impute::impute.knn()`.
 * `impute_data("LCMD")` now imputes each feature on its own and treats every

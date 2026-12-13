@@ -5,8 +5,10 @@
 #' regular expression, using \code{\link{resolve_target_cols}} internally.
 #'
 #' The function supports optional parallel execution via \code{missForest}'s \code{parallelize}
-#' argument. If \code{n_cores} is less than or equal to 1, parallelization is disabled automatically
-#' and the imputation runs sequentially.
+#' argument. Parallel execution needs both \code{parallelize} (\code{"variables"} or
+#' \code{"forests"}) and \code{n_cores} above 1 in \code{control_RF}. \code{n_cores} defaults to
+#' \code{1}, so setting \code{parallelize} alone runs sequentially and gives a warning. In
+#' version 1.3.1 and earlier, \code{n_cores} defaulted to all detected cores.
 #'
 #' @param df A data frame containing the data to be imputed. Only non-QC rows should be passed here.
 #' @param target_cols A character vector of column names or a regex string to identify columns to impute.
@@ -79,6 +81,14 @@ run_rf_imputation <- function(df, target_cols, control_RF = list()) {
 
     n_cores <- rf_args_full$n_cores
     if (is.null(n_cores) || !is.numeric(n_cores) || length(n_cores) != 1L || is.na(n_cores) || n_cores <= 1) {
+        if (!identical(rf_args_full$parallelize, "no")) {
+            warning(
+                "`parallelize = \"", rf_args_full$parallelize, "\"` was requested but `n_cores` is ",
+                "not set to a value above 1, so missForest runs sequentially. Set `n_cores` in ",
+                "`control_RF` to run in parallel, for example `n_cores = 4`.",
+                call. = FALSE
+            )
+        }
         n_cores <- 1L
         rf_args_full$parallelize <- "no"
     }

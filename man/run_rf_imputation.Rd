@@ -51,8 +51,10 @@ regular expression, using \code{\link{resolve_target_cols}} internally.
 }
 \details{
 The function supports optional parallel execution via \code{missForest}'s \code{parallelize}
-argument. If \code{n_cores} is less than or equal to 1, parallelization is disabled automatically
-and the imputation runs sequentially.
+argument. Parallel execution needs both \code{parallelize} (\code{"variables"} or
+\code{"forests"}) and \code{n_cores} above 1 in \code{control_RF}. \code{n_cores} defaults to
+\code{1}, so setting \code{parallelize} alone runs sequentially and gives a warning. In
+version 1.3.1 and earlier, \code{n_cores} defaulted to all detected cores.
 }
 \examples{
 \dontrun{
