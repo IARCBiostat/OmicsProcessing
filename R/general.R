@@ -85,10 +85,11 @@ filter_function_args <- function(args, fun, warn = TRUE) {
 }
 
 
-#' Validate a Data Frame for LCMD Imputation
+#' Validate a Numeric Data Frame for Omics Processing
 #'
 #' Ensures the input is a data frame with at least 1 column, 2 rows,
-#' and that all columns are numeric.
+#' and that all columns are numeric. Used across imputation and outlier
+#' detection routines.
 #'
 #' @param df An object to be validated.
 #'
