@@ -145,9 +145,39 @@ test_that("row order is preserved after filtering", {
   expect_true(all(diff(out$ID) > 0)) # rows should be sorted as in original
 })
 
-test_that("default filter_order is 'simultaneous'", {
-  df <- data.frame(A = c(1, NA, NA), B = c(NA, NA, 3))
-  expect_silent(filter_by_missingness(df)) # should default to simultaneous
+test_that("default filter_order is 'iterative'", {
+  df <- data.frame(
+    a = c(NA, 1, NA, 1, NA),
+    b = c(NA, NA, 2, 2, NA),
+    c = c(3, NA, NA, 3, NA),
+    d = c(1, 1, 1, 1, 1)
+  )
+  is_qc <- c(FALSE, TRUE, FALSE, FALSE, TRUE)
+  default_out <- filter_by_missingness(
+    df,
+    row_thresh = 0.5,
+    col_thresh = 0.5,
+    target_cols = c("a", "b", "c"),
+    is_qc = is_qc
+  )
+  iter_out <- filter_by_missingness(
+    df,
+    row_thresh = 0.5,
+    col_thresh = 0.5,
+    target_cols = c("a", "b", "c"),
+    is_qc = is_qc,
+    filter_order = "iterative"
+  )
+  simul_out <- filter_by_missingness(
+    df,
+    row_thresh = 0.5,
+    col_thresh = 0.5,
+    target_cols = c("a", "b", "c"),
+    is_qc = is_qc,
+    filter_order = "simultaneous"
+  )
+  expect_identical(default_out, iter_out)
+  expect_false(identical(default_out, simul_out))
 })
 
 test_that("filter_order = 'simultaneous' matches expected behavior", {
@@ -278,7 +308,6 @@ test_that("example from docs produces the expected outputs for each filter_order
     df, row_thresh = row_thresh, col_thresh = col_thresh,
     target_cols = target_cols, is_qc = is_qc, filter_order = "iterative"
   )
-  print(out_iter)
   out_simul <- filter_by_missingness(
     df, row_thresh = row_thresh, col_thresh = col_thresh,
     target_cols = target_cols, is_qc = is_qc, filter_order = "simultaneous"

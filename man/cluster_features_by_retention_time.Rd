@@ -148,7 +148,6 @@ res_corr <- cluster_features_by_retention_time(
 \seealso{
 \code{\link{resolve_target_cols}},
 \code{\link{parse_mass_rt}},
-\code{\link{cluster_hierarchical}},
 \code{\link{get_features_representatives_based_on_scores}},
 \code{\link{cluster_features_based_on_correlations}}
 }
