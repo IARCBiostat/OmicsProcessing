@@ -23,17 +23,17 @@ remove_outliers(
 expression string, or \code{NULL} (all columns), resolved via
 \code{resolve_target_cols()}.}
 
-\item{is_qc}{Logical vector (length \code{nrow(df)}, no \code{NA}s) marking QC
-rows to exclude from detection. Defaults to all \code{FALSE}.}
+\item{is_qc}{Logical vector (length \code{nrow(df)}, no \code{NA}s) marking QC rows to
+exclude from detection. Defaults to all \code{FALSE}.}
 
 \item{method}{Character; currently supports \code{"pca-lof-overall"} (default behavior).}
 
-\item{impute_method}{\code{NULL} (default), \code{"half-min-value"}, or
-\code{"median"}. When set, missing values in \code{target_cols} are temporarily
-imputed -- by default \strong{within each stratum}; if any stratum has a target
-column entirely \code{NA}, imputation is performed \strong{globally} on non-QC
-rows (see Missing-data policy). Use \code{"median"} for log-transformed, NPX,
-signed, or MAR-missing data where half-minimum imputation is inappropriate.}
+\item{impute_method}{\code{NULL} (default), \code{"half-min-value"}, or \code{"median"}.
+When set, missing values in \code{target_cols} are temporarily imputed -- by
+default \strong{within each stratum}; if any stratum has a target column
+entirely \code{NA}, imputation is performed \strong{globally} on non-QC rows (see
+Missing-data policy). Use \code{"median"} for log-transformed, NPX, signed, or
+MAR-missing data where half-minimum imputation is inappropriate.}
 
 \item{restore_missing_values}{Logical; if \code{TRUE}, original \code{NA}s in \code{target_cols} are restored
 after filtering.}
@@ -46,10 +46,10 @@ plots (\code{plot_samples_outlier_pc1_pc2}).}
 \code{nrow(df)}. When provided, outlier detection is run independently within each stratum
 (QC rows excluded within the stratum).}
 
-\item{scale_pca}{Logical; passed to \code{\link{outlier_pca_lof}}. Defaults to
-\code{TRUE} so features are scaled to unit variance before PCA and
-high-intensity features do not dominate the leading PCs. Set to \code{FALSE}
-only if unscaled covariance PCA is explicitly desired.}
+\item{scale_pca}{Logical; passed to \code{\link[=outlier_pca_lof]{outlier_pca_lof()}}. Defaults to \code{TRUE}
+so features are scaled to unit variance before PCA and high-intensity
+features do not dominate the leading PCs. Set to \code{FALSE} only if unscaled
+covariance PCA is explicitly desired.}
 }
 \value{
 A list with:
@@ -83,9 +83,8 @@ Set \code{strata} to:
 Outlier detection is performed \strong{independently within each stratum} on non-QC rows
 (QC rows are always excluded from detection but retained in the output). Strata with
 fewer than 5 non-QC samples are skipped (no outliers removed for that stratum).
-For strata with \code{5 <= n <= 30} non-QC samples, \code{outlier_pca_lof()}
-dynamically restricts \code{bigutilsr::LOF(seq_k)} to values strictly smaller
-than \code{n}.
+For strata with \verb{5 <= n <= 30} non-QC samples, \code{outlier_pca_lof()} dynamically
+restricts \code{bigutilsr::LOF(seq_k)} to values strictly smaller than \code{n}.
 }
 
 \subsection{Missing-data policy}{
@@ -109,6 +108,15 @@ are restored in the returned data.
 }
 }
 }
+\section{Behaviour change}{
+
+From version 1.4.0, features are scaled to unit variance before PCA by
+default (\code{scale_pca = TRUE}). Versions up to 1.3.1 ran PCA on centred but
+unscaled data. The same input can therefore give a different set of
+excluded samples than it did under earlier versions. Set
+\code{scale_pca = FALSE} to reproduce results from version 1.3.1 or earlier.
+}
+
 \examples{
 set.seed(1)
 df <- data.frame(

@@ -8,6 +8,13 @@
 #' - Apply detection independently within user-defined strata (`strata`)
 #' - Scale features to unit variance before PCA by default (`scale_pca = TRUE`)
 #'
+#' @section Behaviour change:
+#' From version 1.4.0, features are scaled to unit variance before PCA by
+#' default (`scale_pca = TRUE`). Versions up to 1.3.1 ran PCA on centred but
+#' unscaled data. The same input can therefore give a different set of
+#' excluded samples than it did under earlier versions. Set
+#' `scale_pca = FALSE` to reproduce results from version 1.3.1 or earlier.
+#'
 #' @details
 #' ## Stratification
 #' Set `strata` to:

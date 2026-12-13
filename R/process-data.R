@@ -23,6 +23,10 @@
 #' @param transformation A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.
 #' @param transformation_method A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.
 #' @param outlier A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.
+#'   Detection is done by [outlier_pca_lof()], which from version 1.4.0 scales
+#'   features to unit variance before PCA. The excluded samples can therefore
+#'   differ from those excluded by version 1.3.1 or earlier; see the
+#'   "Behaviour change" section of [outlier_pca_lof()].
 #' @param plate_correction Logical; if \code{TRUE}, performs linear mixed-model
 #'   plate/batch correction via [normalization_residualMixedModels()]. For each
 #'   feature \code{Y}, fits \code{Y ~ fixed_to_keep + fixed_to_remove + (1 | random)}
@@ -867,6 +871,13 @@ transform_data <- function(
 #' nearest-neighbour error. Inputs with fewer than 5 samples (or with zero
 #' non-constant features when `scale_pca = TRUE`) cannot be scored with LOF and
 #' are returned unchanged with a warning.
+#'
+#' @section Behaviour change:
+#' From version 1.4.0, features are scaled to unit variance before PCA by
+#' default (`scale_pca = TRUE`). Versions up to 1.3.1 ran PCA on centred but
+#' unscaled data. The same input can therefore give a different set of
+#' flagged outliers than it did under earlier versions. Set
+#' `scale_pca = FALSE` to reproduce results from version 1.3.1 or earlier.
 #'
 #' @return A list with the following elements:
 #' \describe{
