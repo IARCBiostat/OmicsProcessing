@@ -231,3 +231,21 @@ test_that("outlier_pca_lof handles small sample sizes (5 <= n <= 30) without LOF
     "`scale_pca` must be a single non-missing logical value"
   )
 })
+
+test_that("outlier_pca_lof rejects non-data-frame and non-numeric input", {
+  set.seed(1)
+  mat <- matrix(rnorm(40 * 5), nrow = 40, ncol = 5)
+  rownames(mat) <- sprintf("S_%02d", 1:40)
+
+  expect_error(
+    outlier_pca_lof(mat, return_ggplot = FALSE, verbose = FALSE),
+    "`df` must be a data frame"
+  )
+
+  df_chr <- as.data.frame(mat)
+  df_chr$label <- "a"
+  expect_error(
+    outlier_pca_lof(df_chr, return_ggplot = FALSE, verbose = FALSE),
+    "All columns must be numeric"
+  )
+})

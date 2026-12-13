@@ -844,8 +844,9 @@ transform_data <- function(
 #' flagged by point shape (triangles). Samples detected as outliers are removed
 #' from the returned data.
 #'
-#' @param df A data frame with samples in rows and features in columns.
-#'           Must not contain missing values.
+#' @param df A numeric data frame with samples in rows and features in
+#'           columns. Must not contain missing values. Other inputs, such as
+#'           a matrix, are rejected with an error.
 #' @param return_ggplot Logical; if `TRUE`, returns the PCA pair plot and
 #'        standalone PC1 vs PC2 scatter plot highlighting outliers.
 #' @param verbose Logical; if `TRUE`, prints progress messages.
@@ -906,6 +907,9 @@ outlier_pca_lof <- function(
   if (!is.logical(scale_pca) || length(scale_pca) != 1L || is.na(scale_pca)) {
     stop("`scale_pca` must be a single non-missing logical value (TRUE or FALSE).")
   }
+  if (!is.data.frame(df)) {
+    stop("`df` must be a data frame.", call. = FALSE)
+  }
 
   if (verbose) {
     cat("# Outlier exclusion using PCA and LOF \n")
@@ -939,6 +943,9 @@ outlier_pca_lof <- function(
       id_samples_outlier = character(0)
     ))
   }
+
+  # All columns must be numeric for PCA
+  check_dataframe_validity(df)
 
   df_pca <- df
   if (isTRUE(scale_pca)) {
