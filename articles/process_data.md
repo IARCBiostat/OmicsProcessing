@@ -205,6 +205,14 @@ need QC-aware or stratified outlier detection). `example_proteomics`
 contains three injected outlier samples (`PROT_018`, `PROT_095`,
 `PROT_172`), which are flagged and removed automatically:
 
+> **Behaviour change in version 1.4.0.**
+> [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+> now scales features to unit variance before PCA. Versions up to 1.3.1
+> used unscaled PCA, so `process_data(outlier = TRUE)` can exclude a
+> different set of samples after upgrading. To run unscaled PCA, call
+> `outlier_pca_lof(scale_pca = FALSE)` or
+> `remove_outliers(scale_pca = FALSE)` directly.
+
 ``` r
 
 data_processed <- process_data(

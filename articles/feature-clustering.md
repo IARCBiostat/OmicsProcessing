@@ -37,7 +37,6 @@ clean_df <- remove_outliers(
   return_ggplots = FALSE
 )$df_filtered %>%
   dplyr::mutate(dplyr::across(tidyselect::contains("@"), log1p))
-#> # Outlier exclusion using PCA and LOF
 
 imputed_df <- hybrid_imputation(
   clean_df,

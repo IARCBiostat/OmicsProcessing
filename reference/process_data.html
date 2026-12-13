@@ -13,7 +13,7 @@ and case-control data handling."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -165,7 +165,11 @@ and case-control data handling.</p>
 
 
 <dt id="arg-outlier">outlier<a class="anchor" aria-label="anchor" href="#arg-outlier"></a></dt>
-<dd><p>A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is <code>FALSE</code>.</p></dd>
+<dd><p>A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is <code>FALSE</code>.
+Detection is done by <code><a href="outlier_pca_lof.html">outlier_pca_lof()</a></code>, which from version 1.4.0 scales
+features to unit variance before PCA. The excluded samples can therefore
+differ from those excluded by version 1.3.1 or earlier; see the
+"Behaviour change" section of <code><a href="outlier_pca_lof.html">outlier_pca_lof()</a></code>.</p></dd>
 
 
 <dt id="arg-plate-correction">plate_correction<a class="anchor" aria-label="anchor" href="#arg-plate-correction"></a></dt>

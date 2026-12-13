@@ -11,7 +11,7 @@ to a subset of columns using the cols argument."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -77,6 +77,18 @@ to a subset of columns using the <code>cols</code> argument.</p>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A data frame with missing values imputed in specified (or all numeric) columns.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>Half-minimum imputation assumes <strong>strictly positive</strong> raw-scale measurements
+with left-censored missingness (below the limit of detection). When any
+selected numeric column contains negative values (for example
+log-transformed intensities, z-scores, or Olink NPX values), <code>0.5 * min</code>
+places imputed values <em>above</em> the observed minimum (<code>0.5 * (-4) = -2</code>), so a
+warning is emitted advising median or model-based imputation instead.
+Columns whose minimum is exactly <code>0</code> are imputed with <code>0</code> and do not trigger
+the warning. Entirely missing columns are left as <code>NA</code> with a warning rather
+than filled with <code>Inf</code>.</p>
     </div>
 
     <div class="section level2">

@@ -1,7 +1,8 @@
-# Validate a Data Frame for LCMD Imputation
+# Validate a Numeric Data Frame for Omics Processing
 
 Ensures the input is a data frame with at least 1 column, 2 rows, and
-that all columns are numeric.
+that all columns are numeric. Used across imputation and outlier
+detection routines.
 
 ## Usage
 

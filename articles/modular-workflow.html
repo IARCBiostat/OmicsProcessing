@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -160,14 +160,25 @@ options (<code>"iterative"</code>, <code>"simultaneous"</code>,
 <div class="section level2">
 <h2 id="step-2-detect-and-remove-outlier-samples">Step 2: Detect and remove outlier samples<a class="anchor" aria-label="anchor" href="#step-2-detect-and-remove-outlier-samples"></a>
 </h2>
-<p>Detect outlying non-QC samples in PCA space using Local Outlier
-Factor (LOF), temporarily imputing missing values with half the column
-minimum and restoring original <code>NA</code>s afterward. Because
+<p>Detect outlying non-QC samples in unit-variance scaled PCA space
+(<code>scale_pca = TRUE</code>, the default so high-intensity peaks do
+not dominate PC1) using Local Outlier Factor (LOF), temporarily imputing
+missing values with half the column minimum
+(<code>"half-min-value"</code>, appropriate here because raw LC-MS peak
+intensities are strictly positive; use
+<code>impute_method = "median"</code> for log-transformed or signed
+data) and restoring original <code>NA</code>s afterward. Because
 <code>example_metabolomics</code> has batch offsets before
-normalisation, stratifying by <code>"batch"</code> identifies outliers
-cleanly within each batch (catching all three injected per-batch
-outliers). See <a href="outlier-removal.html">Outlier removal</a> for
-PCA + LOF diagnostics and unstratified vs stratified options.</p>
+normalisation, stratifying by <code>"batch"</code> identifies
+within-batch outliers cleanly. See <a href="outlier-removal.html">Outlier removal</a> for PCA + LOF
+diagnostics, <code>scale_pca</code>, and unstratified vs stratified
+options.</p>
+<blockquote>
+<p><strong>Behaviour change in version 1.4.0.</strong> Scaled PCA is a
+new default; versions up to 1.3.1 used unscaled PCA, so the excluded
+samples can differ after upgrading. Pass <code>scale_pca = FALSE</code>
+to reproduce earlier results.</p>
+</blockquote>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outliers</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/remove_outliers.html">remove_outliers</a></span><span class="op">(</span></span>
 <span>  <span class="va">df_filtered</span>,</span>
@@ -179,13 +190,10 @@ PCA + LOF diagnostics and unstratified vs stratified options.</p>
 <span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
 <span></span>
 <span><span class="va">df_clean</span> <span class="op">&lt;-</span> <span class="va">outliers</span><span class="op">$</span><span class="va">df_filtered</span></span>
 <span><span class="va">outliers</span><span class="op">$</span><span class="va">excluded_ids</span></span>
-<span><span class="co">#&gt; [1] "26"  "89"  "102" "177"</span></span>
+<span><span class="co">#&gt; [1] "89"  "102" "177" "214"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">df_clean</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 207  37</span></span></code></pre></div>
 </div>
@@ -224,7 +232,7 @@ strategies and engine control options.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>method_used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">imp_res</span><span class="op">$</span><span class="va">oob</span> <span class="op">&lt;</span> <span class="fl">0.1</span>, <span class="st">"RF"</span>, <span class="st">"LCMD"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; method_used</span></span>
 <span><span class="co">#&gt; LCMD   RF </span></span>
-<span><span class="co">#&gt;   14   12</span></span></code></pre></div>
+<span><span class="co">#&gt;   22    4</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="step-5-batch-and-drift-normalisation-with-serrf">Step 5: Batch and drift normalisation with SERRF<a class="anchor" aria-label="anchor" href="#step-5-batch-and-drift-normalisation-with-serrf"></a>
@@ -304,7 +312,7 @@ methods.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">clusters</span><span class="op">$</span><span class="va">clustered_df</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 171  31</span></span>
+<span><span class="co">#&gt; [1] 171  33</span></span>
 <span><span class="va">clusters</span><span class="op">$</span><span class="va">representatives_map</span></span>
 <span><span class="co">#&gt; $`SynthFeat@1`</span></span>
 <span><span class="co">#&gt; [1] "145.061@1.20" "146.064@1.22" "167.043@1.24"</span></span>
@@ -313,10 +321,7 @@ methods.</p>
 <span><span class="co">#&gt; [1] "203.053@2.50" "225.035@2.53"</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $`SynthFeat@3`</span></span>
-<span><span class="co">#&gt; [1] "181.071@3.80" "203.054@3.83"</span></span>
-<span><span class="co">#&gt; </span></span>
-<span><span class="co">#&gt; $`SynthFeat@4`</span></span>
-<span><span class="co">#&gt; [1] "329.152@7.70" "330.155@7.72" "351.134@7.74"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "181.071@3.80" "203.054@3.83"</span></span></code></pre></div>
 <p>The resulting <code>clusters$clustered_df</code> contains study
 samples with all metadata columns preserved alongside the final set of
 normalised, deduplicated features ready for downstream statistical

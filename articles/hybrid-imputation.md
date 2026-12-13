@@ -32,7 +32,6 @@ clean_df <- remove_outliers(
   restore_missing_values = TRUE,
   return_ggplots = FALSE
 )$df_filtered
-#> # Outlier exclusion using PCA and LOF
 
 log_transformed_df <- clean_df %>%
   dplyr::mutate(dplyr::across(tidyselect::contains("@"), log1p))

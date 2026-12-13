@@ -83,14 +83,23 @@ dim(df_filtered)
 
 ## Step 2: Detect and remove outlier samples
 
-Detect outlying non-QC samples in PCA space using Local Outlier Factor
-(LOF), temporarily imputing missing values with half the column minimum
-and restoring original `NA`s afterward. Because `example_metabolomics`
-has batch offsets before normalisation, stratifying by `"batch"`
-identifies outliers cleanly within each batch (catching all three
-injected per-batch outliers). See [Outlier
+Detect outlying non-QC samples in unit-variance scaled PCA space
+(`scale_pca = TRUE`, the default so high-intensity peaks do not dominate
+PC1) using Local Outlier Factor (LOF), temporarily imputing missing
+values with half the column minimum (`"half-min-value"`, appropriate
+here because raw LC-MS peak intensities are strictly positive; use
+`impute_method = "median"` for log-transformed or signed data) and
+restoring original `NA`s afterward. Because `example_metabolomics` has
+batch offsets before normalisation, stratifying by `"batch"` identifies
+within-batch outliers cleanly. See [Outlier
 removal](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md)
-for PCA + LOF diagnostics and unstratified vs stratified options.
+for PCA + LOF diagnostics, `scale_pca`, and unstratified vs stratified
+options.
+
+> **Behaviour change in version 1.4.0.** Scaled PCA is a new default;
+> versions up to 1.3.1 used unscaled PCA, so the excluded samples can
+> differ after upgrading. Pass `scale_pca = FALSE` to reproduce earlier
+> results.
 
 ``` r
 
@@ -104,13 +113,10 @@ outliers <- remove_outliers(
   restore_missing_values = TRUE,
   return_ggplots = FALSE
 )
-#> # Outlier exclusion using PCA and LOF 
-#> # Outlier exclusion using PCA and LOF 
-#> # Outlier exclusion using PCA and LOF
 
 df_clean <- outliers$df_filtered
 outliers$excluded_ids
-#> [1] "26"  "89"  "102" "177"
+#> [1] "89"  "102" "177" "214"
 dim(df_clean)
 #> [1] 207  37
 ```
@@ -157,7 +163,7 @@ df_imputed <- imp_res$hybrid_rf_lcmd
 table(method_used = ifelse(imp_res$oob < 0.1, "RF", "LCMD"))
 #> method_used
 #> LCMD   RF 
-#>   14   12
+#>   22    4
 ```
 
 ## Step 5: Batch and drift normalisation with SERRF
@@ -247,7 +253,7 @@ clusters <- cluster_features_by_retention_time(
 )
 
 dim(clusters$clustered_df)
-#> [1] 171  31
+#> [1] 171  33
 clusters$representatives_map
 #> $`SynthFeat@1`
 #> [1] "145.061@1.20" "146.064@1.22" "167.043@1.24"
@@ -257,9 +263,6 @@ clusters$representatives_map
 #> 
 #> $`SynthFeat@3`
 #> [1] "181.071@3.80" "203.054@3.83"
-#> 
-#> $`SynthFeat@4`
-#> [1] "329.152@7.70" "330.155@7.72" "351.134@7.74"
 ```
 
 The resulting `clusters$clustered_df` contains study samples with all

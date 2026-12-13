@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -289,6 +289,15 @@ stratified outlier detection). <code>example_proteomics</code> contains
 three injected outlier samples (<code>PROT_018</code>,
 <code>PROT_095</code>, <code>PROT_172</code>), which are flagged and
 removed automatically:</p>
+<blockquote>
+<p><strong>Behaviour change in version 1.4.0.</strong>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now scales features to unit variance
+before PCA. Versions up to 1.3.1 used unscaled PCA, so
+<code>process_data(outlier = TRUE)</code> can exclude a different set of
+samples after upgrading. To run unscaled PCA, call
+<code>outlier_pca_lof(scale_pca = FALSE)</code> or
+<code>remove_outliers(scale_pca = FALSE)</code> directly.</p>
+</blockquote>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">data_processed</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/process_data.html">process_data</a></span><span class="op">(</span></span>
 <span>  data <span class="op">=</span> <span class="va">data_features</span>,</span>

@@ -41,7 +41,6 @@ outlier_results <- remove_outliers(
   restore_missing_values = TRUE,
   return_ggplots = TRUE
 )
-#> # Outlier exclusion using PCA and LOF
 
 clean_df <- outlier_results$df_filtered
 outlier_results$excluded_ids
@@ -61,6 +60,12 @@ are returned as named lists (with entry `".all"` when no stratification
 is used). In both plots, samples are coloured by LOF score and detected
 outliers are flagged by shape as triangles. See
 [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md).
+
+> **Behaviour change in version 1.4.0.** Features are now scaled to unit
+> variance before PCA by default (`scale_pca = TRUE`). Versions up to
+> 1.3.1 ran PCA on centred but unscaled data, so the same dataset can
+> give a different set of excluded samples after upgrading. To reproduce
+> results from version 1.3.1 or earlier, pass `scale_pca = FALSE`.
 
 ``` r
 
@@ -123,12 +128,9 @@ res_batch <- remove_outliers(
   restore_missing_values = TRUE,
   return_ggplots = TRUE
 )
-#> # Outlier exclusion using PCA and LOF 
-#> # Outlier exclusion using PCA and LOF 
-#> # Outlier exclusion using PCA and LOF
 
 res_batch$excluded_ids
-#> [1] "26"  "89"  "102" "177"
+#> [1] "89"  "102" "177" "214"
 names(res_batch$plot_samples_outlier)
 #> [1] "Batch1" "Batch2" "Batch3"
 ```
@@ -167,17 +169,35 @@ res_grp <- remove_outliers(
   restore_missing_values = TRUE,
   return_ggplots = FALSE
 )
-#> # Outlier exclusion using PCA and LOF 
-#> # Outlier exclusion using PCA and LOF
 
 res_grp$excluded_ids
-#> [1] "102" "177"
+#> [1] "27"  "30"  "102" "177" "26"
 ```
 
 ### Implementation notes & requirements
 
 - **PCA:** implemented via
-  [`stats::prcomp()`](https://rdrr.io/r/stats/prcomp.html).
+  `stats::prcomp(..., center = TRUE, scale. = scale_pca)`. By default,
+  **`scale_pca = TRUE`** scales features to unit variance so that
+  high-intensity raw-scale features do not dominate the leading
+  principal components. Zero-variance (constant) columns are
+  automatically dropped from PCA with a warning while being retained in
+  `df_filtered`. Set `scale_pca = FALSE` only if your features are
+  already on a common variance scale and unscaled covariance PCA is
+  explicitly desired.
+- **Why scale?** PCA follows variance, and on raw intensities a
+  feature’s variance grows with its abundance. Without scaling, the
+  leading components describe only the few most abundant features, so a
+  sample that is abnormal in low-abundance features can go undetected.
+  Scaling gives every feature equal weight. The trade-off is that noisy,
+  low-variance features count as much as informative ones.
+- **Temporary imputation (`impute_method`):** use `"half-min-value"`
+  only for strictly positive raw intensities with left-censored
+  (below-LOD) missingness. For log-transformed data, Olink NPX values,
+  signed/negative features, or missing-at-random (MAR) technical
+  failures, use **`impute_method = "median"`** instead so missing
+  entries are placed at the centre of the distribution rather than
+  distorting PCA.
 - **LOF distances:** computed with
   [`bigutilsr::LOF()`](https://rdrr.io/pkg/bigutilsr/man/LOF.html).
 - **Outlier thresholding:** via
@@ -188,11 +208,16 @@ Practical constraints:
 - You must have **enough non-QC samples per stratum** for PCA and LOF to
   be meaningful.
   [`bigutilsr::LOF()`](https://rdrr.io/pkg/bigutilsr/man/LOF.html) uses
-  neighbour sizes up to `K = 30` by default, so ensure
-  **`n_samples_stratum > 30`** for stable results.
+  neighbour sizes `seq_k = c(4, 10, 30)` by default; for smaller strata
+  (`5 <= n <= 30`),
+  [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+  dynamically restricts `seq_k` to values strictly smaller than `n`, and
+  strata with `n < 5` are skipped. Aim for **`n_samples_stratum > 30`**
+  whenever possible for stable LOF estimates.
 - Features in `target_cols` should be **numeric**, with **no infinite
   values**; missing values are handled by the optional imputation step
-  but **constant/zero-variance features** can break PCA.
+  and constant/zero-variance features are automatically excluded before
+  scaled PCA with a warning.
 - Very high **p/n ratios** (many more features than samples) can make
   PCA and LOF unstable. Consider filtering features before running this
   step.

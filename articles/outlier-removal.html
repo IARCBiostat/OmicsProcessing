@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -113,7 +113,6 @@ samples with &gt;50% missingness:</p>
 <span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  return_ggplots <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
 <span></span>
 <span><span class="va">clean_df</span> <span class="op">&lt;-</span> <span class="va">outlier_results</span><span class="op">$</span><span class="va">df_filtered</span></span>
 <span><span class="va">outlier_results</span><span class="op">$</span><span class="va">excluded_ids</span></span>
@@ -131,6 +130,14 @@ PC1 vs PC2 scatter plots with labelled outlier sample IDs) are returned
 as named lists (with entry <code>".all"</code> when no stratification is
 used). In both plots, samples are coloured by LOF score and detected
 outliers are flagged by shape as triangles. See <a href="../reference/remove_outliers.html"><code>remove_outliers()</code></a>.</p>
+<blockquote>
+<p><strong>Behaviour change in version 1.4.0.</strong> Features are now
+scaled to unit variance before PCA by default
+(<code>scale_pca = TRUE</code>). Versions up to 1.3.1 ran PCA on centred
+but unscaled data, so the same dataset can give a different set of
+excluded samples after upgrading. To reproduce results from version
+1.3.1 or earlier, pass <code>scale_pca = FALSE</code>.</p>
+</blockquote>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">outlier_results</span><span class="op">$</span><span class="va">plot_samples_outlier_pc1_pc2</span><span class="op">[[</span><span class="st">".all"</span><span class="op">]</span><span class="op">]</span></span></code></pre></div>
 <p><img src="outlier-removal_files/figure-html/outlier-overall-plot-pc1-pc2-1.png" class="r-plt" alt="" width="672"></p>
@@ -192,12 +199,9 @@ unstratified run:</p>
 <span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  return_ggplots <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
 <span></span>
 <span><span class="va">res_batch</span><span class="op">$</span><span class="va">excluded_ids</span></span>
-<span><span class="co">#&gt; [1] "26"  "89"  "102" "177"</span></span>
+<span><span class="co">#&gt; [1] "89"  "102" "177" "214"</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">res_batch</span><span class="op">$</span><span class="va">plot_samples_outlier</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] "Batch1" "Batch2" "Batch3"</span></span></code></pre></div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
@@ -227,11 +231,9 @@ regular expression string (resolved via
 <span>  restore_missing_values <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  return_ggplots <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF </span></span>
-<span><span class="co">#&gt; # Outlier exclusion using PCA and LOF</span></span>
 <span></span>
 <span><span class="va">res_grp</span><span class="op">$</span><span class="va">excluded_ids</span></span>
-<span><span class="co">#&gt; [1] "102" "177"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "27"  "30"  "102" "177" "26"</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level3">
@@ -240,7 +242,31 @@ regular expression string (resolved via
 <ul>
 <li>
 <strong>PCA:</strong> implemented via
-<code><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">stats::prcomp()</a></code>.</li>
+<code>stats::prcomp(..., center = TRUE, scale. = scale_pca)</code>. By
+default, <strong><code>scale_pca = TRUE</code></strong> scales features
+to unit variance so that high-intensity raw-scale features do not
+dominate the leading principal components. Zero-variance (constant)
+columns are automatically dropped from PCA with a warning while being
+retained in <code>df_filtered</code>. Set <code>scale_pca = FALSE</code>
+only if your features are already on a common variance scale and
+unscaled covariance PCA is explicitly desired.</li>
+<li>
+<strong>Why scale?</strong> PCA follows variance, and on raw
+intensities a feature’s variance grows with its abundance. Without
+scaling, the leading components describe only the few most abundant
+features, so a sample that is abnormal in low-abundance features can go
+undetected. Scaling gives every feature equal weight. The trade-off is
+that noisy, low-variance features count as much as informative
+ones.</li>
+<li>
+<strong>Temporary imputation (<code>impute_method</code>):</strong>
+use <code>"half-min-value"</code> only for strictly positive raw
+intensities with left-censored (below-LOD) missingness. For
+log-transformed data, Olink NPX values, signed/negative features, or
+missing-at-random (MAR) technical failures, use
+<strong><code>impute_method = "median"</code></strong> instead so
+missing entries are placed at the centre of the distribution rather than
+distorting PCA.</li>
 <li>
 <strong>LOF distances:</strong> computed with
 <code><a href="https://rdrr.io/pkg/bigutilsr/man/LOF.html" class="external-link">bigutilsr::LOF()</a></code>.</li>
@@ -252,13 +278,18 @@ regular expression string (resolved via
 <ul>
 <li>You must have <strong>enough non-QC samples per stratum</strong> for
 PCA and LOF to be meaningful. <code><a href="https://rdrr.io/pkg/bigutilsr/man/LOF.html" class="external-link">bigutilsr::LOF()</a></code> uses
-neighbour sizes up to <code>K = 30</code> by default, so ensure
-<strong><code>n_samples_stratum &gt; 30</code></strong> for stable
-results.</li>
+neighbour sizes <code>seq_k = c(4, 10, 30)</code> by default; for
+smaller strata (<code>5 &lt;= n &lt;= 30</code>),
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> dynamically restricts <code>seq_k</code>
+to values strictly smaller than <code>n</code>, and strata with
+<code>n &lt; 5</code> are skipped. Aim for
+<strong><code>n_samples_stratum &gt; 30</code></strong> whenever
+possible for stable LOF estimates.</li>
 <li>Features in <code>target_cols</code> should be
 <strong>numeric</strong>, with <strong>no infinite values</strong>;
-missing values are handled by the optional imputation step but
-<strong>constant/zero-variance features</strong> can break PCA.</li>
+missing values are handled by the optional imputation step and
+constant/zero-variance features are automatically excluded before scaled
+PCA with a warning.</li>
 <li>Very high <strong>p/n ratios</strong> (many more features than
 samples) can make PCA and LOF unstable. Consider filtering features
 before running this step.</li>

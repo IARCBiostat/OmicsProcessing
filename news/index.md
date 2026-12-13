@@ -1,5 +1,46 @@
 # Changelog
 
+## OmicsProcessing (development version)
+
+### Behaviour change
+
+- [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+  and
+  [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md)
+  now scale features to unit variance before PCA by default (new
+  argument `scale_pca = TRUE`). Previously PCA ran on centred but
+  unscaled data, so the same dataset can give a different set of
+  excluded samples after upgrading. Pass `scale_pca = FALSE` to
+  reproduce earlier results. `process_data(outlier = TRUE)` uses the new
+  default.
+- [`impute_with_half_min()`](https://iarcbiostat.github.io/OmicsProcessing/reference/impute_with_half_min.md)
+  now warns when a column contains negative values, and leaves entirely
+  missing columns as `NA` with a warning instead of filling them with
+  `Inf`.
+  [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md)
+  with `impute_method = "half-min-value"` gives the same warning, once
+  per call.
+- [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md)
+  now rejects `NA` entries in `is_qc`.
+- [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+  now stops with a clear error when `df` is not a data frame (for
+  example a matrix) or has non-numeric columns. Matrix input was never
+  documented but happened to work in earlier versions.
+
+### New features
+
+- [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md)
+  gains `impute_method = "median"` for log-transformed, Olink NPX,
+  negative-valued or missing-at-random data.
+
+### Bug fixes
+
+- [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+  no longer fails on 5 to 30 samples; fewer than 5 samples are skipped
+  with a warning.
+- [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+  now respects `verbose = FALSE`.
+
 ## OmicsProcessing 1.3.1
 
 ### Behaviour change

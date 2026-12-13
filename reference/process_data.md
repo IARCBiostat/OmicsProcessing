@@ -135,7 +135,13 @@ process_data(
 - outlier:
 
   A logical flag indicating whether outlier exclusion should be
-  performed across features and samples. Default is `FALSE`.
+  performed across features and samples. Default is `FALSE`. Detection
+  is done by
+  [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md),
+  which from version 1.4.0 scales features to unit variance before PCA.
+  The excluded samples can therefore differ from those excluded by
+  version 1.3.1 or earlier; see the "Behaviour change" section of
+  [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md).
 
 - plate_correction:
 

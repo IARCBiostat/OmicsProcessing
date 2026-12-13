@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -46,6 +46,32 @@
       <small>Source: <a href="https://github.com/IARCBiostat/OmicsProcessing/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="omicsprocessing-development-version">OmicsProcessing (development version)<a class="anchor" aria-label="anchor" href="#omicsprocessing-development-version"></a></h2>
+<div class="section level3">
+<h3 id="behaviour-change-development-version">Behaviour change<a class="anchor" aria-label="anchor" href="#behaviour-change-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> and <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> now scale features to unit variance before PCA by default (new argument <code>scale_pca = TRUE</code>). Previously PCA ran on centred but unscaled data, so the same dataset can give a different set of excluded samples after upgrading. Pass <code>scale_pca = FALSE</code> to reproduce earlier results. <code>process_data(outlier = TRUE)</code> uses the new default.</li>
+<li>
+<code><a href="../reference/impute_with_half_min.html">impute_with_half_min()</a></code> now warns when a column contains negative values, and leaves entirely missing columns as <code>NA</code> with a warning instead of filling them with <code>Inf</code>. <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> with <code>impute_method = "half-min-value"</code> gives the same warning, once per call.</li>
+<li>
+<code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> now rejects <code>NA</code> entries in <code>is_qc</code>.</li>
+<li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now stops with a clear error when <code>df</code> is not a data frame (for example a matrix) or has non-numeric columns. Matrix input was never documented but happened to work in earlier versions.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> gains <code>impute_method = "median"</code> for log-transformed, Olink NPX, negative-valued or missing-at-random data.</li>
+</ul></div>
+<div class="section level3">
+<h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
+<ul><li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> no longer fails on 5 to 30 samples; fewer than 5 samples are skipped with a warning.</li>
+<li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now respects <code>verbose = FALSE</code>.</li>
+</ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="1.3.1" id="omicsprocessing-131">OmicsProcessing 1.3.1<a class="anchor" aria-label="anchor" href="#omicsprocessing-131"></a></h2>
 <div class="section level3">

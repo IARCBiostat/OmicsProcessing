@@ -17,7 +17,7 @@ from the returned data."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -68,7 +68,7 @@ from the returned data.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">outlier_pca_lof</span><span class="op">(</span><span class="va">df</span>, return_ggplot <span class="op">=</span> <span class="cn">TRUE</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">outlier_pca_lof</span><span class="op">(</span><span class="va">df</span>, return_ggplot <span class="op">=</span> <span class="cn">TRUE</span>, verbose <span class="op">=</span> <span class="cn">TRUE</span>, scale_pca <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -76,8 +76,9 @@ from the returned data.</p>
 
 
 <dl><dt id="arg-df">df<a class="anchor" aria-label="anchor" href="#arg-df"></a></dt>
-<dd><p>A data frame with samples in rows and features in columns.
-Must not contain missing values.</p></dd>
+<dd><p>A numeric data frame with samples in rows and features in
+columns. Must not contain missing values. Other inputs, such as
+a matrix, are rejected with an error.</p></dd>
 
 
 <dt id="arg-return-ggplot">return_ggplot<a class="anchor" aria-label="anchor" href="#arg-return-ggplot"></a></dt>
@@ -88,31 +89,67 @@ standalone PC1 vs PC2 scatter plot highlighting outliers.</p></dd>
 <dt id="arg-verbose">verbose<a class="anchor" aria-label="anchor" href="#arg-verbose"></a></dt>
 <dd><p>Logical; if <code>TRUE</code>, prints progress messages.</p></dd>
 
+
+<dt id="arg-scale-pca">scale_pca<a class="anchor" aria-label="anchor" href="#arg-scale-pca"></a></dt>
+<dd><p>Logical; if <code>TRUE</code> (default), features are scaled to unit
+variance (<code>stats::prcomp(..., center = TRUE, scale. = TRUE)</code>) before
+PCA so high-intensity raw-scale features do not dominate the leading
+principal components. Any zero-variance (constant) columns are
+automatically dropped from PCA with a warning while being retained in
+the returned <code>df</code>. Set to <code>FALSE</code> only if features are already on a
+comparable variance scale and unscaled covariance PCA is explicitly
+desired.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with the following elements:</p><dl><dt>df</dt>
 <dd><p>Filtered data frame with outliers removed. If missing values
-are present, the original input is returned unchanged.</p></dd>
+are present or detection is skipped, the original input is
+returned unchanged.</p></dd>
 
 <dt>plot_samples_outlier</dt>
 <dd><p>A <code><a href="https://ggobi.github.io/ggally/reference/ggpairs.html" class="external-link">GGally::ggpairs</a></code> plot object showing PCA
-pairs coloured by LOF with outliers flagged as triangles, or <code>NULL</code> if
-<code>return_ggplot = FALSE</code>, fewer than 2 PCs are available, or missing
-values were found.</p></dd>
+pairs coloured by LOF with outliers flagged as
+triangles, or <code>NULL</code> if <code>return_ggplot = FALSE</code>,
+fewer than 2 PCs are available, or detection
+was skipped.</p></dd>
 
 <dt>plot_samples_outlier_pc1_pc2</dt>
 <dd><p>A <code>ggplot2</code> scatter plot of PC1 vs PC2
-coloured by LOF with outliers flagged as triangles and labelled by sample ID,
-or <code>NULL</code> if <code>return_ggplot = FALSE</code>, fewer than 2 PCs are available,
-or missing values were found.</p></dd>
+coloured by LOF with outliers flagged
+as triangles and labelled by sample ID,
+or <code>NULL</code> if <code>return_ggplot = FALSE</code>,
+fewer than 2 PCs are available, or
+detection was skipped.</p></dd>
 
 <dt>id_samples_outlier</dt>
 <dd><p>A character vector of sample IDs (rownames)
-identified as outliers, or <code>NULL</code> if skipped.</p></dd>
+identified as outliers, or <code>NULL</code> if skipped due
+to missing values.</p></dd>
 
 
 </dl></div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p><code><a href="https://rdrr.io/pkg/bigutilsr/man/LOF.html" class="external-link">bigutilsr::LOF()</a></code> evaluates local density using neighbourhood sizes
+<code>seq_k = c(4, 10, 30)</code> by default. When fewer than 31 samples are provided
+(<code>5 &lt;= nrow(df) &lt;= 30</code>), <code>seq_k</code> is restricted dynamically to values
+strictly smaller than <code>nrow(df)</code> so LOF does not fail with a
+nearest-neighbour error. Inputs with fewer than 5 samples (or with zero
+non-constant features when <code>scale_pca = TRUE</code>) cannot be scored with LOF and
+are returned unchanged with a warning.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="behaviour-change">Behaviour change<a class="anchor" aria-label="anchor" href="#behaviour-change"></a></h2>
+
+
+<p>From version 1.4.0, features are scaled to unit variance before PCA by
+default (<code>scale_pca = TRUE</code>). Versions up to 1.3.1 ran PCA on centred but
+unscaled data. The same input can therefore give a different set of
+flagged outliers than it did under earlier versions. Set
+<code>scale_pca = FALSE</code> to reproduce results from version 1.3.1 or earlier.</p>
+    </div>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
