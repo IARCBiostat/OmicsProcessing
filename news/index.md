@@ -4,6 +4,13 @@
 
 ### Behaviour change
 
+- [`transform_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/transform_data.md)
+  and
+  [`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md)
+  now skip the log-based transformations when any value is zero, not
+  only when values are negative, and give a warning naming the affected
+  features. Previously the skip was reported only on the console, and a
+  zero produced `NaN` for that feature.
 - [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
   and
   [`remove_outliers()`](https://iarcbiostat.github.io/OmicsProcessing/reference/remove_outliers.md)
@@ -12,7 +19,14 @@
   unscaled data, so the same dataset can give a different set of
   excluded samples after upgrading. Pass `scale_pca = FALSE` to
   reproduce earlier results. `process_data(outlier = TRUE)` uses the new
-  default.
+  default; pass `process_data(scale_pca = FALSE)` for unscaled PCA.
+- `process_data(save = TRUE)` now treats `path_out` and `path_outliers`
+  as directories and creates them if needed. Previously the path was
+  pasted in front of the file name, so a path without a trailing slash,
+  or one used as a file-name prefix (for example `"results/run1_"`), now
+  writes to a different location. `path_out` is now required when
+  `save = TRUE`, and `path_outliers` defaults to `path_out` instead of
+  the working directory. File names and contents are unchanged.
 - [`impute_with_half_min()`](https://iarcbiostat.github.io/OmicsProcessing/reference/impute_with_half_min.md)
   now warns when a column contains negative values, and leaves entirely
   missing columns as `NA` with a warning instead of filling them with
@@ -67,6 +81,10 @@
   negative-valued or missing-at-random data.
 - [`hybrid_imputation()`](https://iarcbiostat.github.io/OmicsProcessing/reference/hybrid_imputation.md)
   gains `oob_metric` (`"nrmse"` or `"mse"`).
+- [`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md)
+  gains `scale_pca`, forwarded to
+  [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md),
+  so the pipeline can run unscaled PCA as in version 1.3.1 and earlier.
 - `control_LCMD` gains `mode` (`"column-wise"` or `"overall"`),
   `log_transform`, `tune.sigma` and `q`. Entries that have no effect in
   column-wise mode now give a warning.

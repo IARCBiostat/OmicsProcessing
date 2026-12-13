@@ -1,7 +1,7 @@
-# Exclude features with X misingness
+# Exclude features with excessive missingness
 
-This function excludes features from a dataset (`df`) based on a
-specified threshold of missing data percentage in a meta data file.
+Excludes features (columns) from a feature data frame (`df`) whose
+proportion of missing values exceeds `missing_pct_feature`.
 
 ## Usage
 
@@ -13,12 +13,13 @@ exclude_features(df, missing_pct_feature = NULL)
 
 - df:
 
-  A data frame of feature data only
+  A data frame of feature data only (samples in rows, features in
+  columns).
 
 - missing_pct_feature:
 
-  Numeric, the threshold (between 0 and 1) for feature missing data
-  exclusion (e.g., 0.2 for 20%).
+  Numeric threshold in `[0, 1]` for feature missingness exclusion (e.g.,
+  `0.2` for 20%).
 
 ## Value
 
@@ -28,6 +29,6 @@ A list containing:
 
   The filtered data frame with excluded features removed.
 
-- excluded_features:
+- id_features_exclude:
 
-  A vector of the names of features that were excluded.
+  A character vector of the names of features that were excluded.

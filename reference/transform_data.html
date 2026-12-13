@@ -9,7 +9,7 @@ Supported methods include &quot;InvRank&quot;, &quot;Log10&quot;, &quot;Log10Cap
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -79,12 +79,19 @@ Supported values are "InvRank", "Log10", "Log10Capped", and "Log10ExclExtremes".
 <dd><p>The transformed data frame with the applied method.</p></dd>
 
 <dt>transformation_method</dt>
-<dd><p>The label of the applied transformation method.</p></dd>
+<dd><p>Character label of the applied transformation method, or <code>"FALSE"</code> if skipped.</p></dd>
 
 <dt>centre_scale</dt>
-<dd><p>A label indicating whether the data was centered and scaled (TRUE or NA).</p></dd>
+<dd><p>Character label (<code>"TRUE"</code> or <code>"FALSE"</code>) indicating whether the transformation centered and scaled the data.</p></dd>
 
 </dl><p>If conditions are not met for the specified transformation method, the original data frame will be returned in the list.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
+    <p>The log-based methods (<code>"Log10"</code>, <code>"Log10Capped"</code> and
+<code>"Log10ExclExtremes"</code>) need strictly positive data. If any value is
+zero or negative, the transformation is skipped for the whole data frame:
+the data is returned unchanged and a warning names the affected features.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

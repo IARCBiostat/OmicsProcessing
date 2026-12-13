@@ -14,13 +14,13 @@ Source:
 [`DESCRIPTION`](https://github.com/IARCBiostat/OmicsProcessing/blob/main/DESCRIPTION)
 
 Viallon V, Lee M, Farnudi A (2026). *OmicsProcessing: Pre-Analysis
-Processing Workflows for Omics Data*. R package version 1.3.1.9002,
+Processing Workflows for Omics Data*. R package version 1.3.1.9003,
 <https://iarcbiostat.github.io/OmicsProcessing>.
 
     @Manual{,
       title = {OmicsProcessing: Pre-Analysis Processing Workflows for Omics Data},
       author = {Vivian Viallon and Matthew Lee and Ali Farnudi},
       year = {2026},
-      note = {R package version 1.3.1.9002},
+      note = {R package version 1.3.1.9003},
       url = {https://iarcbiostat.github.io/OmicsProcessing},
     }

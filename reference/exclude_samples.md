@@ -1,7 +1,7 @@
-# Exclude samples with X missingness
+# Exclude samples with excessive missingness
 
-This function excludes samples from a dataset (`df`) based on a
-specified threshold of missing data percentage in a meta data file.
+Excludes samples (rows) from a feature data frame (`df`) whose
+proportion of missing values exceeds `missing_pct_sample`.
 
 ## Usage
 
@@ -13,12 +13,13 @@ exclude_samples(df, missing_pct_sample = NULL)
 
 - df:
 
-  A data frame of feature data only
+  A data frame of feature data only (samples in rows with sample IDs as
+  rownames, features in columns).
 
 - missing_pct_sample:
 
-  Numeric, the threshold (between 0 and 1) for sample missing data
-  exclusion (e.g., 0.2 for 20%).
+  Numeric threshold in `[0, 1]` for sample missingness exclusion (e.g.,
+  `0.2` for 20%).
 
 ## Value
 
@@ -26,8 +27,9 @@ A list containing:
 
 - df:
 
-  The filtered data frame with excluded samples removed.
+  The filtered data frame with excluded samples removed (preserving
+  rownames).
 
-- excluded_samples:
+- id_samples_exclude:
 
-  A vector of the names of samples that were excluded.
+  A character vector of the rownames of samples that were excluded.

@@ -9,7 +9,7 @@ It verifies that necessary columns are present based on specified exclusion flag
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,13 +78,13 @@ It verifies that necessary columns are present based on specified exclusion flag
 
 
 <dt id="arg-data-meta-features">data_meta_features<a class="anchor" aria-label="anchor" href="#arg-data-meta-features"></a></dt>
-<dd><p>Data frame containing feature metadata, which must include
-<code>col_features</code></p></dd>
+<dd><p>Optional data frame containing feature metadata, which must include
+<code>col_features</code> when <code>col_features</code> is supplied.</p></dd>
 
 
 <dt id="arg-data-meta-samples">data_meta_samples<a class="anchor" aria-label="anchor" href="#arg-data-meta-samples"></a></dt>
-<dd><p>Data frame containing sample metadata, which must include
-<code>col_samples</code></p></dd>
+<dd><p>Optional data frame containing sample metadata, which must include
+<code>col_samples</code> when provided.</p></dd>
 
 
 <dt id="arg-col-samples">col_samples<a class="anchor" aria-label="anchor" href="#arg-col-samples"></a></dt>
@@ -98,27 +98,27 @@ feature IDs (optional, only checked if provided).</p></dd>
 
 <dt id="arg-exclusion-extreme-feature">exclusion_extreme_feature<a class="anchor" aria-label="anchor" href="#arg-exclusion-extreme-feature"></a></dt>
 <dd><p>Logical; if <code>TRUE</code>, <code>missing_pct_feature</code>
-must be provided and exist in <code>data_meta_features</code>.</p></dd>
+must be provided as a numeric threshold in <code>[0, 1]</code>.</p></dd>
 
 
 <dt id="arg-exclusion-extreme-sample">exclusion_extreme_sample<a class="anchor" aria-label="anchor" href="#arg-exclusion-extreme-sample"></a></dt>
 <dd><p>Logical; if <code>TRUE</code>, <code>missing_pct_sample</code>
-must be provided and exist in <code>data_meta_samples</code>.</p></dd>
+must be provided as a numeric threshold in <code>[0, 1]</code>.</p></dd>
 
 
 <dt id="arg-missing-pct-feature">missing_pct_feature<a class="anchor" aria-label="anchor" href="#arg-missing-pct-feature"></a></dt>
-<dd><p>Numeric value indicating the acceptable percentage of missing data for features
+<dd><p>Numeric value in <code>[0, 1]</code> indicating the acceptable proportion of missing data for features
 (required if <code>exclusion_extreme_feature</code> is <code>TRUE</code>).</p></dd>
 
 
 <dt id="arg-missing-pct-sample">missing_pct_sample<a class="anchor" aria-label="anchor" href="#arg-missing-pct-sample"></a></dt>
-<dd><p>Numeric value indicating the acceptable percentage of missing data for samples
+<dd><p>Numeric value in <code>[0, 1]</code> indicating the acceptable proportion of missing data for samples
 (required if <code>exclusion_extreme_sample</code> is <code>TRUE</code>).</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>Logical; <code>TRUE</code> if all required columns are present, otherwise an error is raised.</p>
+    <p>Logical; <code>TRUE</code> if all checks pass, otherwise an error is raised.</p>
     </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

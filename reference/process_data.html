@@ -13,7 +13,7 @@ and case-control data handling."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -78,9 +78,14 @@ and case-control data handling.</p>
 <span>  imputation <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  imputation_method <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  col_LOD <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  knn_k <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  lcmd_log_transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"always"</span>, <span class="st">"never"</span><span class="op">)</span>,</span>
+<span>  rf_n_cores <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  transformation <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  transformation_method <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  outlier <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scale_pca <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  outlier_before_transformation <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  plate_correction <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  cols_listRandom <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  cols_listFixedToKeep <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -88,7 +93,8 @@ and case-control data handling.</p>
 <span>  col_HeteroSked <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  centre_scale <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  case_control <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  col_case_control <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  col_case_control <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  col_case_status <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -117,15 +123,15 @@ and case-control data handling.</p>
 
 
 <dt id="arg-save">save<a class="anchor" aria-label="anchor" href="#arg-save"></a></dt>
-<dd><p>A logical for whether you want to save the feature data, plots, and exclusion info. Default is <code>FALSE</code>/.</p></dd>
+<dd><p>A logical for whether you want to save the feature data, plots, and exclusion info. Default is <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-path-out">path_out<a class="anchor" aria-label="anchor" href="#arg-path-out"></a></dt>
-<dd><p>A string specifying the output directory where the processed data will be saved.</p></dd>
+<dd><p>A string specifying the output directory where the processed data will be saved (created if it does not exist).</p></dd>
 
 
 <dt id="arg-path-outliers">path_outliers<a class="anchor" aria-label="anchor" href="#arg-path-outliers"></a></dt>
-<dd><p>A string specifying the output directory where outlier information will be saved.</p></dd>
+<dd><p>A string specifying the output directory where outlier plots and exclusion info will be saved (defaults to <code>path_out</code> when <code>NULL</code>).</p></dd>
 
 
 <dt id="arg-exclusion-extreme-feature">exclusion_extreme_feature<a class="anchor" aria-label="anchor" href="#arg-exclusion-extreme-feature"></a></dt>
@@ -156,12 +162,26 @@ and case-control data handling.</p>
 <dd><p>A string specifying the column name in <code>data_meta_features</code> that contains the limit of detection (LOD) values, required if <code>imputation_method</code> is <code>"LOD"</code>.</p></dd>
 
 
+<dt id="arg-knn-k">knn_k<a class="anchor" aria-label="anchor" href="#arg-knn-k"></a></dt>
+<dd><p>Positive integer number of nearest neighboring features forwarded to <code><a href="impute_data.html">impute_data()</a></code> when <code>imputation_method = "KNN"</code>. Default is <code>10L</code>.</p></dd>
+
+
+<dt id="arg-lcmd-log-transform">lcmd_log_transform<a class="anchor" aria-label="anchor" href="#arg-lcmd-log-transform"></a></dt>
+<dd><p>Character string (<code>"auto"</code>, <code>"always"</code>, or <code>"never"</code>) forwarded to <code><a href="impute_data.html">impute_data()</a></code> when <code>imputation_method = "LCMD"</code>. Default is <code>"auto"</code>.</p></dd>
+
+
+<dt id="arg-rf-n-cores">rf_n_cores<a class="anchor" aria-label="anchor" href="#arg-rf-n-cores"></a></dt>
+<dd><p>Positive integer number of CPU cores forwarded to <code><a href="impute_data.html">impute_data()</a></code> when <code>imputation_method = "RF"</code>. Default is <code>1L</code> (sequential execution).</p></dd>
+
+
 <dt id="arg-transformation">transformation<a class="anchor" aria-label="anchor" href="#arg-transformation"></a></dt>
 <dd><p>A logical flag indicating whether transformation should be performed. Default is <code>FALSE</code>.</p></dd>
 
 
 <dt id="arg-transformation-method">transformation_method<a class="anchor" aria-label="anchor" href="#arg-transformation-method"></a></dt>
-<dd><p>A string specifying the method to use for transformation. Options include <code>"InvRank"</code>, <code>"Log10"</code>, <code>"Log10Capped"</code>, and <code>"Log10ExclExtremes"</code>.</p></dd>
+<dd><p>A string specifying the method to use for transformation. Options include <code>"InvRank"</code>, <code>"Log10"</code>, <code>"Log10Capped"</code>, and <code>"Log10ExclExtremes"</code>.
+The log-based methods are skipped, with a warning, if any value is zero or
+negative; the data then continues through the pipeline untransformed.</p></dd>
 
 
 <dt id="arg-outlier">outlier<a class="anchor" aria-label="anchor" href="#arg-outlier"></a></dt>
@@ -170,6 +190,14 @@ Detection is done by <code><a href="outlier_pca_lof.html">outlier_pca_lof()</a><
 features to unit variance before PCA. The excluded samples can therefore
 differ from those excluded by version 1.3.1 or earlier; see the
 "Behaviour change" section of <code><a href="outlier_pca_lof.html">outlier_pca_lof()</a></code>.</p></dd>
+
+
+<dt id="arg-scale-pca">scale_pca<a class="anchor" aria-label="anchor" href="#arg-scale-pca"></a></dt>
+<dd><p>Logical; forwarded to <code><a href="outlier_pca_lof.html">outlier_pca_lof()</a></code> when <code>outlier = TRUE</code>. Defaults to <code>TRUE</code> so features are scaled to unit variance before PCA. Set to <code>FALSE</code> for unscaled covariance PCA.</p></dd>
+
+
+<dt id="arg-outlier-before-transformation">outlier_before_transformation<a class="anchor" aria-label="anchor" href="#arg-outlier-before-transformation"></a></dt>
+<dd><p>Logical; if <code>TRUE</code> and both <code>outlier = TRUE</code> and <code>transformation = TRUE</code>, PCA + LOF outlier exclusion runs <em>before</em> <code><a href="transform_data.html">transform_data()</a></code> so rank-based transformations such as <code>"InvRank"</code> do not compress extreme spikes before detection. Default is <code>FALSE</code> (runs after transformation).</p></dd>
 
 
 <dt id="arg-plate-correction">plate_correction<a class="anchor" aria-label="anchor" href="#arg-plate-correction"></a></dt>
@@ -224,7 +252,11 @@ modelled via <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="extern
 
 
 <dt id="arg-col-case-control">col_case_control<a class="anchor" aria-label="anchor" href="#arg-col-case-control"></a></dt>
-<dd><p>A string specifying the column name in <code>data_meta_samples</code> that contains case-control matching information (e.g., <code>"Match_Caseset"</code>).</p></dd>
+<dd><p>A string specifying the column name in <code>data_meta_samples</code> that contains matched case-control set IDs (e.g., <code>"Match_Caseset"</code>).</p></dd>
+
+
+<dt id="arg-col-case-status">col_case_status<a class="anchor" aria-label="anchor" href="#arg-col-case-status"></a></dt>
+<dd><p>Optional string specifying the column name in <code>data_meta_samples</code> containing case/control status (e.g., <code>"case_status"</code> or <code>"case_ctrl"</code>). When provided, a matched set is retained only if it contains at least one case and at least one control (supporting 1:1, 1:2, and 1:M matching while dropping degenerate 0-case or 0-control sets). Default is <code>NULL</code>.</p></dd>
 
 </dl></div>
     <div class="section level2">

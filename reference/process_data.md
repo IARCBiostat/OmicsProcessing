@@ -24,9 +24,14 @@ process_data(
   imputation = FALSE,
   imputation_method = NULL,
   col_LOD = NULL,
+  knn_k = 10L,
+  lcmd_log_transform = c("auto", "always", "never"),
+  rf_n_cores = 1L,
   transformation = FALSE,
   transformation_method = NULL,
   outlier = FALSE,
+  scale_pca = TRUE,
+  outlier_before_transformation = FALSE,
   plate_correction = FALSE,
   cols_listRandom = NULL,
   cols_listFixedToKeep = NULL,
@@ -34,7 +39,8 @@ process_data(
   col_HeteroSked = NULL,
   centre_scale = FALSE,
   case_control = FALSE,
-  col_case_control = NULL
+  col_case_control = NULL,
+  col_case_status = NULL
 )
 ```
 
@@ -72,17 +78,17 @@ process_data(
 - save:
 
   A logical for whether you want to save the feature data, plots, and
-  exclusion info. Default is `FALSE`/.
+  exclusion info. Default is `FALSE`.
 
 - path_out:
 
   A string specifying the output directory where the processed data will
-  be saved.
+  be saved (created if it does not exist).
 
 - path_outliers:
 
-  A string specifying the output directory where outlier information
-  will be saved.
+  A string specifying the output directory where outlier plots and
+  exclusion info will be saved (defaults to `path_out` when `NULL`).
 
 - exclusion_extreme_feature:
 
@@ -121,6 +127,25 @@ process_data(
   contains the limit of detection (LOD) values, required if
   `imputation_method` is `"LOD"`.
 
+- knn_k:
+
+  Positive integer number of nearest neighboring features forwarded to
+  [`impute_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/impute_data.md)
+  when `imputation_method = "KNN"`. Default is `10L`.
+
+- lcmd_log_transform:
+
+  Character string (`"auto"`, `"always"`, or `"never"`) forwarded to
+  [`impute_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/impute_data.md)
+  when `imputation_method = "LCMD"`. Default is `"auto"`.
+
+- rf_n_cores:
+
+  Positive integer number of CPU cores forwarded to
+  [`impute_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/impute_data.md)
+  when `imputation_method = "RF"`. Default is `1L` (sequential
+  execution).
+
 - transformation:
 
   A logical flag indicating whether transformation should be performed.
@@ -130,7 +155,9 @@ process_data(
 
   A string specifying the method to use for transformation. Options
   include `"InvRank"`, `"Log10"`, `"Log10Capped"`, and
-  `"Log10ExclExtremes"`.
+  `"Log10ExclExtremes"`. The log-based methods are skipped, with a
+  warning, if any value is zero or negative; the data then continues
+  through the pipeline untransformed.
 
 - outlier:
 
@@ -142,6 +169,22 @@ process_data(
   The excluded samples can therefore differ from those excluded by
   version 1.3.1 or earlier; see the "Behaviour change" section of
   [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md).
+
+- scale_pca:
+
+  Logical; forwarded to
+  [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
+  when `outlier = TRUE`. Defaults to `TRUE` so features are scaled to
+  unit variance before PCA. Set to `FALSE` for unscaled covariance PCA.
+
+- outlier_before_transformation:
+
+  Logical; if `TRUE` and both `outlier = TRUE` and
+  `transformation = TRUE`, PCA + LOF outlier exclusion runs *before*
+  [`transform_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/transform_data.md)
+  so rank-based transformations such as `"InvRank"` do not compress
+  extreme spikes before detection. Default is `FALSE` (runs after
+  transformation).
 
 - plate_correction:
 
@@ -201,7 +244,16 @@ process_data(
 - col_case_control:
 
   A string specifying the column name in `data_meta_samples` that
-  contains case-control matching information (e.g., `"Match_Caseset"`).
+  contains matched case-control set IDs (e.g., `"Match_Caseset"`).
+
+- col_case_status:
+
+  Optional string specifying the column name in `data_meta_samples`
+  containing case/control status (e.g., `"case_status"` or
+  `"case_ctrl"`). When provided, a matched set is retained only if it
+  contains at least one case and at least one control (supporting 1:1,
+  1:2, and 1:M matching while dropping degenerate 0-case or 0-control
+  sets). Default is `NULL`.
 
 ## Value
 

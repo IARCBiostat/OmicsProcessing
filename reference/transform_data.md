@@ -31,12 +31,20 @@ A list containing:
 
 - transformation_method:
 
-  The label of the applied transformation method.
+  Character label of the applied transformation method, or `"FALSE"` if
+  skipped.
 
 - centre_scale:
 
-  A label indicating whether the data was centered and scaled (TRUE or
-  NA).
+  Character label (`"TRUE"` or `"FALSE"`) indicating whether the
+  transformation centered and scaled the data.
 
 If conditions are not met for the specified transformation method, the
 original data frame will be returned in the list.
+
+## Details
+
+The log-based methods (`"Log10"`, `"Log10Capped"` and
+`"Log10ExclExtremes"`) need strictly positive data. If any value is zero
+or negative, the transformation is skipped for the whole data frame: the
+data is returned unchanged and a warning names the affected features.

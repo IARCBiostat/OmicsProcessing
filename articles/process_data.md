@@ -198,20 +198,30 @@ data_processed <- process_data(
 Outlier detection runs on complete data, so combine it with missingness
 filtering and imputation. Internally this calls
 [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
-(see the [Outlier
+with `scale_pca = TRUE` by default so features are scaled to unit
+variance before PCA (pass `scale_pca = FALSE` only if unscaled
+covariance PCA is desired; see the [Outlier
 removal](https://iarcbiostat.github.io/OmicsProcessing/articles/outlier-removal.md)
 vignette for details on the PCA + LOF + Tukey methodology, or if you
-need QC-aware or stratified outlier detection). `example_proteomics`
-contains three injected outlier samples (`PROT_018`, `PROT_095`,
-`PROT_172`), which are flagged and removed automatically:
+need QC-aware or stratified outlier detection). If you combine
+`outlier = TRUE` with rank-based inverse normal transformation
+(`transformation_method = "InvRank"`), you can also set
+`outlier_before_transformation = TRUE` so extreme spikes are detected
+before rank transformation compresses them. Similarly, imputation tuning
+arguments (`knn_k`, `lcmd_log_transform`, `rf_n_cores`) are forwarded
+directly to
+[`impute_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/impute_data.md).
+`example_proteomics` contains three injected outlier samples
+(`PROT_018`, `PROT_095`, `PROT_172`), which are flagged and removed
+automatically:
 
 > **Behaviour change in version 1.4.0.**
 > [`outlier_pca_lof()`](https://iarcbiostat.github.io/OmicsProcessing/reference/outlier_pca_lof.md)
 > now scales features to unit variance before PCA. Versions up to 1.3.1
 > used unscaled PCA, so `process_data(outlier = TRUE)` can exclude a
-> different set of samples after upgrading. To run unscaled PCA, call
-> `outlier_pca_lof(scale_pca = FALSE)` or
-> `remove_outliers(scale_pca = FALSE)` directly.
+> different set of samples after upgrading. To reproduce earlier
+> results, pass `scale_pca = FALSE` to
+> [`process_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/process_data.md).
 
 ``` r
 
@@ -432,7 +442,8 @@ metab_processed <- process_data(
   transformation_method = "InvRank",
   outlier = TRUE,
   case_control = TRUE,
-  col_case_control = "case_control_match"
+  col_case_control = "case_control_match",
+  col_case_status = "case_status"
 )
 #> # Exclusion features: excluding features with more than 50% missingness 
 #> ## Exclusion features: excluded 4 feature(s) 
@@ -444,7 +455,7 @@ metab_processed <- process_data(
 #> ## Excluded 3 sample(s)
 #> ## Creating sample outlier plots
 #> # Filter for case control status 
-#> ## Excluded 6 samples due to already excluded matched caseset 
+#> ## Excluded 6 samples due to already excluded or invalid matched caseset 
 #> ### total feature(s) excluded = 4 
 #> ### total sample(s) excluded = 14 
 #> # returning a list of data, outlier plots, and exclusion IDs

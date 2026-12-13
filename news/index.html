@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9003</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -51,7 +51,11 @@
 <div class="section level3">
 <h3 id="behaviour-change-development-version">Behaviour change<a class="anchor" aria-label="anchor" href="#behaviour-change-development-version"></a></h3>
 <ul><li>
-<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> and <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> now scale features to unit variance before PCA by default (new argument <code>scale_pca = TRUE</code>). Previously PCA ran on centred but unscaled data, so the same dataset can give a different set of excluded samples after upgrading. Pass <code>scale_pca = FALSE</code> to reproduce earlier results. <code>process_data(outlier = TRUE)</code> uses the new default.</li>
+<code><a href="../reference/transform_data.html">transform_data()</a></code> and <code><a href="../reference/process_data.html">process_data()</a></code> now skip the log-based transformations when any value is zero, not only when values are negative, and give a warning naming the affected features. Previously the skip was reported only on the console, and a zero produced <code>NaN</code> for that feature.</li>
+<li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> and <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> now scale features to unit variance before PCA by default (new argument <code>scale_pca = TRUE</code>). Previously PCA ran on centred but unscaled data, so the same dataset can give a different set of excluded samples after upgrading. Pass <code>scale_pca = FALSE</code> to reproduce earlier results. <code>process_data(outlier = TRUE)</code> uses the new default; pass <code>process_data(scale_pca = FALSE)</code> for unscaled PCA.</li>
+<li>
+<code>process_data(save = TRUE)</code> now treats <code>path_out</code> and <code>path_outliers</code> as directories and creates them if needed. Previously the path was pasted in front of the file name, so a path without a trailing slash, or one used as a file-name prefix (for example <code>"results/run1_"</code>), now writes to a different location. <code>path_out</code> is now required when <code>save = TRUE</code>, and <code>path_outliers</code> defaults to <code>path_out</code> instead of the working directory. File names and contents are unchanged.</li>
 <li>
 <code><a href="../reference/impute_with_half_min.html">impute_with_half_min()</a></code> now warns when a column contains negative values, and leaves entirely missing columns as <code>NA</code> with a warning instead of filling them with <code>Inf</code>. <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> with <code>impute_method = "half-min-value"</code> gives the same warning, once per call.</li>
 <li>
@@ -80,6 +84,8 @@
 <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> gains <code>impute_method = "median"</code> for log-transformed, Olink NPX, negative-valued or missing-at-random data.</li>
 <li>
 <code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> gains <code>oob_metric</code> (<code>"nrmse"</code> or <code>"mse"</code>).</li>
+<li>
+<code><a href="../reference/process_data.html">process_data()</a></code> gains <code>scale_pca</code>, forwarded to <code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code>, so the pipeline can run unscaled PCA as in version 1.3.1 and earlier.</li>
 <li>
 <code>control_LCMD</code> gains <code>mode</code> (<code>"column-wise"</code> or <code>"overall"</code>), <code>log_transform</code>, <code>tune.sigma</code> and <code>q</code>. Entries that have no effect in column-wise mode now give a warning.</li>
 <li>

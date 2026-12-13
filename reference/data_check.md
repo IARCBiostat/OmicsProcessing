@@ -27,13 +27,13 @@ data_check(
 
 - data_meta_features:
 
-  Data frame containing feature metadata, which must include
-  `col_features`
+  Optional data frame containing feature metadata, which must include
+  `col_features` when `col_features` is supplied.
 
 - data_meta_samples:
 
-  Data frame containing sample metadata, which must include
-  `col_samples`
+  Optional data frame containing sample metadata, which must include
+  `col_samples` when provided.
 
 - col_samples:
 
@@ -47,25 +47,26 @@ data_check(
 
 - exclusion_extreme_feature:
 
-  Logical; if `TRUE`, `missing_pct_feature` must be provided and exist
-  in `data_meta_features`.
+  Logical; if `TRUE`, `missing_pct_feature` must be provided as a
+  numeric threshold in `[0, 1]`.
 
 - exclusion_extreme_sample:
 
-  Logical; if `TRUE`, `missing_pct_sample` must be provided and exist in
-  `data_meta_samples`.
+  Logical; if `TRUE`, `missing_pct_sample` must be provided as a numeric
+  threshold in `[0, 1]`.
 
 - missing_pct_feature:
 
-  Numeric value indicating the acceptable percentage of missing data for
-  features (required if `exclusion_extreme_feature` is `TRUE`).
+  Numeric value in `[0, 1]` indicating the acceptable proportion of
+  missing data for features (required if `exclusion_extreme_feature` is
+  `TRUE`).
 
 - missing_pct_sample:
 
-  Numeric value indicating the acceptable percentage of missing data for
-  samples (required if `exclusion_extreme_sample` is `TRUE`).
+  Numeric value in `[0, 1]` indicating the acceptable proportion of
+  missing data for samples (required if `exclusion_extreme_sample` is
+  `TRUE`).
 
 ## Value
 
-Logical; `TRUE` if all required columns are present, otherwise an error
-is raised.
+Logical; `TRUE` if all checks pass, otherwise an error is raised.
