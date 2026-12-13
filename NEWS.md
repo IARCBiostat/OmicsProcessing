@@ -2,12 +2,24 @@
 
 ## Behaviour change
 
+* `transform_data()` and `process_data()` now skip the log-based
+  transformations when any value is zero, not only when values are negative,
+  and give a warning naming the affected features. Previously the skip was
+  reported only on the console, and a zero produced `NaN` for that feature.
 * `outlier_pca_lof()` and `remove_outliers()` now scale features to unit
   variance before PCA by default (new argument `scale_pca = TRUE`).
   Previously PCA ran on centred but unscaled data, so the same dataset can
   give a different set of excluded samples after upgrading. Pass
   `scale_pca = FALSE` to reproduce earlier results. `process_data(outlier =
-  TRUE)` uses the new default.
+  TRUE)` uses the new default; pass `process_data(scale_pca = FALSE)` for
+  unscaled PCA.
+* `process_data(save = TRUE)` now treats `path_out` and `path_outliers` as
+  directories and creates them if needed. Previously the path was pasted in
+  front of the file name, so a path without a trailing slash, or one used as
+  a file-name prefix (for example `"results/run1_"`), now writes to a
+  different location. `path_out` is now required when `save = TRUE`, and
+  `path_outliers` defaults to `path_out` instead of the working directory.
+  File names and contents are unchanged.
 * `impute_with_half_min()` now warns when a column contains negative values,
   and leaves entirely missing columns as `NA` with a warning instead of
   filling them with `Inf`. `remove_outliers()` with
@@ -46,6 +58,8 @@
 * `remove_outliers()` gains `impute_method = "median"` for log-transformed,
   Olink NPX, negative-valued or missing-at-random data.
 * `hybrid_imputation()` gains `oob_metric` (`"nrmse"` or `"mse"`).
+* `process_data()` gains `scale_pca`, forwarded to `outlier_pca_lof()`, so the
+  pipeline can run unscaled PCA as in version 1.3.1 and earlier.
 * `control_LCMD` gains `mode` (`"column-wise"` or `"overall"`),
   `log_transform`, `tune.sigma` and `q`. Entries that have no effect in
   column-wise mode now give a warning.
