@@ -171,6 +171,12 @@ res_grp$excluded_ids
   PCA with a warning while being retained in `df_filtered`. Set
   `scale_pca = FALSE` only if your features are already on a common variance
   scale and unscaled covariance PCA is explicitly desired.
+* **Why scale?** PCA follows variance, and on raw intensities a feature's
+  variance grows with its abundance. Without scaling, the leading components
+  describe only the few most abundant features, so a sample that is abnormal
+  in low-abundance features can go undetected. Scaling gives every feature
+  equal weight. The trade-off is that noisy, low-variance features count as
+  much as informative ones.
 * **Temporary imputation (`impute_method`):** use `"half-min-value"` only for
   strictly positive raw intensities with left-censored (below-LOD) missingness.
   For log-transformed data, Olink NPX values, signed/negative features, or
