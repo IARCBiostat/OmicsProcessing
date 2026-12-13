@@ -184,9 +184,8 @@ flagged and removed automatically:
 > **Behaviour change in version 1.4.0.** `outlier_pca_lof()` now scales
 > features to unit variance before PCA. Versions up to 1.3.1 used unscaled
 > PCA, so `process_data(outlier = TRUE)` can exclude a different set of
-> samples after upgrading. To run unscaled PCA, call
-> `outlier_pca_lof(scale_pca = FALSE)` or
-> `remove_outliers(scale_pca = FALSE)` directly.
+> samples after upgrading. To reproduce earlier results, pass
+> `scale_pca = FALSE` to `process_data()`.
 
 ```{r outliers}
 data_processed <- process_data(
