@@ -2,26 +2,68 @@
 % Please edit documentation in R/imputation.R
 \name{run_lcmd_imputation}
 \alias{run_lcmd_imputation}
-\title{Run LCMD Imputation (Overall)}
+\title{Run LCMD Imputation (Feature-Wise)}
 \usage{
 run_lcmd_imputation(df, target_cols, control_LCMD = list())
 }
 \arguments{
-\item{df}{A data frame containing the data to impute.}
+\item{df}{A data frame containing the data to impute (rows = samples, columns = features).}
 
-\item{target_cols}{A character vector of column names to be imputed.}
+\item{target_cols}{A character vector of column names (or regex) to be imputed.}
 
 \item{control_LCMD}{A named list of optional arguments:
 \describe{
-\item{\code{method.MAR}}{Method for MAR imputation (e.g., "KNN").}
-\item{\code{method.MNAR}}{Method for MNAR imputation (e.g., "QRILC", "MinProb").}
-Additional arguments accepted by \code{imputeLCMD::impute.MAR.MNAR()} may also be included.
-}}
+\item{\code{mode}}{\code{"column-wise"} (default) imputes each feature
+independently as described above. \code{"overall"} passes the whole
+table to \code{imputeLCMD::impute.MAR.MNAR()} with every missing value
+treated as left-censored, which is the method used in version 1.3.1
+and earlier. See the section on imputation modes.}
+\item{\code{method.MNAR}}{MNAR imputation method. With
+\code{mode = "column-wise"}: \code{"QRILC"} (default),
+\code{"MinProb"}, or \code{"MinDet"}. With \code{mode = "overall"}:
+any method accepted by \code{imputeLCMD::impute.MAR.MNAR()}.}
+\item{\code{method.MAR}}{Used only with \code{mode = "overall"}, where it
+is forwarded to \code{imputeLCMD::impute.MAR.MNAR()}. With
+\code{mode = "column-wise"} it has no effect and a warning is issued
+if it is supplied.}
+\item{\code{tune.sigma}}{Numeric SD scaling factor for QRILC / column-wise MinProb (default \code{0.3}). Column-wise mode only.}
+\item{\code{q}}{Lower-tail quantile used by \code{"MinProb"} / \code{"MinDet"} (default \code{0.01}). Column-wise mode only.}
+\item{\code{log_transform}}{One of \code{"auto"} (default), \code{"always"}, or \code{"never"} controlling log-space imputation for strictly positive right-skewed features. Column-wise mode only.}
+}
+With \code{mode = "overall"}, any further entries accepted by
+\code{imputeLCMD::impute.MAR.MNAR()} are forwarded to it.}
 }
 \value{
-A data frame of the same shape and order as the input, with imputed values.
+A data frame of the same shape, column names, and row names as the
+selected subset of \code{df}, with missing values imputed.
 }
 \description{
-Performs left-censored missing data (LCMD) imputation using
-\code{imputeLCMD::impute.MAR.MNAR()} in overall mode.
+Performs feature-wise (column-wise) left-censored missing data (LCMD)
+imputation on a \code{samples x features} data frame. Each feature column is
+imputed independently from its own lower tail via QRILC
+(\code{imputeLCMD::impute.QRILC()}), column-wise \code{"MinProb"}, or
+column-wise \code{"MinDet"}, avoiding both sample-vs-feature orientation
+mismatches and cross-feature scale contamination.
 }
+\details{
+When \code{log_transform = "auto"} (default), strictly positive,
+right-skewed raw-intensity features (or strictly positive features where
+native-scale QRILC would draw non-positive values) are automatically imputed
+on the natural-log scale and back-transformed with \code{exp()}, guaranteeing
+strictly positive imputed intensities below the feature's lower tail.
+}
+\section{Imputation modes}{
+
+Two modes are available through \code{control_LCMD$mode}.
+
+\code{"column-wise"} (the default from version 1.4.0) imputes each feature
+from its own lower tail and can work on the log scale, so strictly positive
+intensities never receive non-positive values.
+
+\code{"overall"} is the method used in version 1.3.1 and earlier. The whole
+table is passed to \code{imputeLCMD::impute.MAR.MNAR()} on its original
+scale. On raw-scale intensities this can produce negative values. Use it to
+reproduce results obtained with version 1.3.1 or earlier: with the same
+data, options and random seed, it returns the same values.
+}
+

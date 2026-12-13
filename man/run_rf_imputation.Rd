@@ -12,8 +12,8 @@ run_rf_imputation(df, target_cols, control_RF = list())
 \item{target_cols}{A character vector of column names or a regex string to identify columns to impute.}
 
 \item{control_RF}{A named list of additional or overriding arguments passed to \code{missForest::missForest()}.
-Also supports an internal control argument \code{n_cores} (numeric), used to determine
-parallelism when \code{parallelize} is not "no".
+Also supports an internal control argument \code{n_cores} (numeric, default \code{1L}),
+used to determine parallelism when \code{parallelize} is not \code{"no"}.
 
 Accepted entries include (see \code{missForest::missForest} for details):
 \describe{
@@ -21,18 +21,27 @@ Accepted entries include (see \code{missForest::missForest} for details):
 \item{\code{ntree}}{Number of trees to grow.}
 \item{\code{maxiter}}{Maximum number of imputation iterations.}
 \item{\code{parallelize}}{Character string: "no", "variables", or "forests". Enables parallelization.}
-\item{\code{variablewise}}{Logical. If TRUE, variable-wise error is returned.}
+\item{\code{variablewise}}{Logical. If TRUE (default), per-feature out-of-bag error is computed and returned as scale-invariant NRMSE.}
 \item{\code{verbose}}{Logical. If TRUE, progress messages are printed.}
 \item{\code{replace}}{Logical. Whether sampling of observations is done with replacement.}
 \item{\code{classwt}, \code{cutoff}, \code{strata}, \code{sampsize}, etc.}{Other optional arguments passed to \code{randomForest::randomForest}.}
-\item{\code{n_cores}}{(Internal) Number of CPU cores to use if \code{parallelize} is not "no". This is removed before calling \code{missForest()}.}
+\item{\code{n_cores}}{(Internal) Number of CPU cores to use if \code{parallelize} is not "no" (default \code{1L}). Removed before calling \code{missForest()}.}
 }}
 }
 \value{
-A list with two components:
+A list with three components:
 \describe{
 \item{imputed}{A data frame of the same shape as the input subset, with imputed values.}
-\item{oob}{A named numeric vector of out-of-bag error estimates for each feature (if available).}
+\item{oob}{A named numeric vector of scale-invariant per-feature out-of-bag
+normalised root mean squared errors (\code{NRMSE = sqrt(MSE / var_obs)})
+derived from \code{missForest}'s per-variable OOB MSE when
+\code{variablewise = TRUE}. Values of \code{0} indicate zero OOB error
+(or no missing values in that feature); \code{NA} indicates the OOB error
+could not be computed (e.g., zero-variance observed column).}
+\item{oob_mse}{A named numeric vector of the raw per-feature out-of-bag
+errors as returned by \code{missForest} (the mean squared error for
+numeric features when \code{variablewise = TRUE}). This is the value
+that \code{oob} held in version 1.3.1 and earlier.}
 }
 }
 \description{
@@ -42,8 +51,10 @@ regular expression, using \code{\link{resolve_target_cols}} internally.
 }
 \details{
 The function supports optional parallel execution via \code{missForest}'s \code{parallelize}
-argument. If \code{n_cores} is less than or equal to 1, parallelization is disabled automatically
-and the imputation runs sequentially.
+argument. Parallel execution needs both \code{parallelize} (\code{"variables"} or
+\code{"forests"}) and \code{n_cores} above 1 in \code{control_RF}. \code{n_cores} defaults to
+\code{1}, so setting \code{parallelize} alone runs sequentially and gives a warning. In
+version 1.3.1 and earlier, \code{n_cores} defaulted to all detected cores.
 }
 \examples{
 \dontrun{
@@ -56,7 +67,7 @@ run_rf_imputation(df, target_cols = c("a", "b"))
 run_rf_imputation(
     df,
     target_cols = "^a|b$",
-    control_RF = list(ntree = 200, mtry = 1, n_cores = 4)
+    control_RF = list(ntree = 200, mtry = 1, parallelize = "variables", n_cores = 2)
 )
 }
 
