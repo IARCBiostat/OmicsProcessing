@@ -11,7 +11,7 @@ regular expression, using resolve_target_cols internally."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -76,8 +76,8 @@ regular expression, using <code><a href="resolve_target_cols.html">resolve_targe
 
 <dt id="arg-control-rf">control_RF<a class="anchor" aria-label="anchor" href="#arg-control-rf"></a></dt>
 <dd><p>A named list of additional or overriding arguments passed to <code><a href="https://rdrr.io/pkg/missForest/man/missForest.html" class="external-link">missForest::missForest()</a></code>.
-Also supports an internal control argument <code>n_cores</code> (numeric), used to determine
-parallelism when <code>parallelize</code> is not "no".</p>
+Also supports an internal control argument <code>n_cores</code> (numeric, default <code>1L</code>),
+used to determine parallelism when <code>parallelize</code> is not <code>"no"</code>.</p>
 <p>Accepted entries include (see <code><a href="https://rdrr.io/pkg/missForest/man/missForest.html" class="external-link">missForest::missForest</a></code> for details):</p><dl><dt><code>mtry</code></dt>
 <dd><p>Number of variables randomly sampled at each split.</p></dd>
 
@@ -91,7 +91,7 @@ parallelism when <code>parallelize</code> is not "no".</p>
 <dd><p>Character string: "no", "variables", or "forests". Enables parallelization.</p></dd>
 
 <dt><code>variablewise</code></dt>
-<dd><p>Logical. If TRUE, variable-wise error is returned.</p></dd>
+<dd><p>Logical. If TRUE (default), per-feature out-of-bag error is computed and returned as scale-invariant NRMSE.</p></dd>
 
 <dt><code>verbose</code></dt>
 <dd><p>Logical. If TRUE, progress messages are printed.</p></dd>
@@ -103,7 +103,7 @@ parallelism when <code>parallelize</code> is not "no".</p>
 <dd><p>Other optional arguments passed to <code><a href="https://rdrr.io/pkg/randomForest/man/randomForest.html" class="external-link">randomForest::randomForest</a></code>.</p></dd>
 
 <dt><code>n_cores</code></dt>
-<dd><p>(Internal) Number of CPU cores to use if <code>parallelize</code> is not "no". This is removed before calling <code>missForest()</code>.</p></dd>
+<dd><p>(Internal) Number of CPU cores to use if <code>parallelize</code> is not "no" (default <code>1L</code>). Removed before calling <code>missForest()</code>.</p></dd>
 
 
 </dl></dd>
@@ -111,19 +111,32 @@ parallelism when <code>parallelize</code> is not "no".</p>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with two components:</p><dl><dt>imputed</dt>
+    <p>A list with three components:</p><dl><dt>imputed</dt>
 <dd><p>A data frame of the same shape as the input subset, with imputed values.</p></dd>
 
 <dt>oob</dt>
-<dd><p>A named numeric vector of out-of-bag error estimates for each feature (if available).</p></dd>
+<dd><p>A named numeric vector of scale-invariant per-feature out-of-bag
+normalised root mean squared errors (<code>NRMSE = sqrt(MSE / var_obs)</code>)
+derived from <code>missForest</code>'s per-variable OOB MSE when
+<code>variablewise = TRUE</code>. Values of <code>0</code> indicate zero OOB error
+(or no missing values in that feature); <code>NA</code> indicates the OOB error
+could not be computed (e.g., zero-variance observed column).</p></dd>
+
+<dt>oob_mse</dt>
+<dd><p>A named numeric vector of the raw per-feature out-of-bag
+errors as returned by <code>missForest</code> (the mean squared error for
+numeric features when <code>variablewise = TRUE</code>). This is the value
+that <code>oob</code> held in version 1.3.1 and earlier.</p></dd>
 
 
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The function supports optional parallel execution via <code>missForest</code>'s <code>parallelize</code>
-argument. If <code>n_cores</code> is less than or equal to 1, parallelization is disabled automatically
-and the imputation runs sequentially.</p>
+argument. Parallel execution needs both <code>parallelize</code> (<code>"variables"</code> or
+<code>"forests"</code>) and <code>n_cores</code> above 1 in <code>control_RF</code>. <code>n_cores</code> defaults to
+<code>1</code>, so setting <code>parallelize</code> alone runs sequentially and gives a warning. In
+version 1.3.1 and earlier, <code>n_cores</code> defaulted to all detected cores.</p>
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
@@ -143,7 +156,7 @@ and the imputation runs sequentially.</p>
 <span class="r-in"><span><span class="fu">run_rf_imputation</span><span class="op">(</span></span></span>
 <span class="r-in"><span>    <span class="va">df</span>,</span></span>
 <span class="r-in"><span>    target_cols <span class="op">=</span> <span class="st">"^a|b$"</span>,</span></span>
-<span class="r-in"><span>    control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ntree <span class="op">=</span> <span class="fl">200</span>, mtry <span class="op">=</span> <span class="fl">1</span>, n_cores <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span></span>
+<span class="r-in"><span>    control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ntree <span class="op">=</span> <span class="fl">200</span>, mtry <span class="op">=</span> <span class="fl">1</span>, parallelize <span class="op">=</span> <span class="st">"variables"</span>, n_cores <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="op">}</span> <span class="co"># }</span></span></span>
 <span class="r-in"><span></span></span>

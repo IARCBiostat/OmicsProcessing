@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -210,11 +210,24 @@ columns to reduce right-skewness while handling zeros safely. See <a href="log-t
 <h2 id="step-4-hybrid-imputation-rf-lcmd">Step 4: Hybrid imputation (RF + LCMD)<a class="anchor" aria-label="anchor" href="#step-4-hybrid-imputation-rf-lcmd"></a>
 </h2>
 <p>Impute missing values in non-QC samples by fitting Random Forest
-(<code>missForest</code>) and Left-Censored Missing Data
-(<code>imputeLCMD</code>), selecting RF for features with OOB error
-below <code>oobe_threshold = 0.1</code> and LCMD otherwise. QC rows are
-excluded from model fitting via <code>is_qc</code>. See <a href="hybrid-imputation.html">Hybrid imputation</a> for QC imputation
-strategies and engine control options.</p>
+(<code><a href="../reference/run_rf_imputation.html">run_rf_imputation()</a></code>) and feature-wise Left-Censored
+Missing Data (<code><a href="../reference/run_lcmd_imputation.html">run_lcmd_imputation()</a></code>), selecting RF for
+features with scale-invariant out-of-bag NRMSE below
+<code>oobe_threshold = 0.5</code>
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi>R</mi><mtext mathvariant="normal">OOB</mtext><mn>2</mn></msubsup><mo>&gt;</mo><mn>0.75</mn></mrow><annotation encoding="application/x-tex">R^2_{\text{OOB}} &gt; 0.75</annotation></semantics></math>)
+and LCMD otherwise. QC rows are excluded from model fitting via
+<code>is_qc</code>. See <a href="hybrid-imputation.html">Hybrid
+imputation</a> for QC imputation strategies and engine control
+options.</p>
+<blockquote>
+<p><strong>Behaviour change in version 1.4.0.</strong> Routing now uses
+NRMSE with a default threshold of <code>0.5</code> (previously raw MSE
+with <code>0.1</code>), and LCMD is applied feature by feature. To
+reproduce results from version 1.3.1 or earlier, pass
+<code>oob_metric = "mse"</code>, <code>oobe_threshold = 0.1</code> and
+<code>control_LCMD = list(mode = "overall")</code>; see <a href="hybrid-imputation.html#reproducing-results-from-version-1.3.1-or-earlier">Hybrid
+imputation</a>.</p>
+</blockquote>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
 <span></span>
@@ -223,16 +236,16 @@ strategies and engine control options.</p>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df_clean</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
 <span></span>
 <span><span class="va">df_imputed</span> <span class="op">&lt;-</span> <span class="va">imp_res</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>method_used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">imp_res</span><span class="op">$</span><span class="va">oob</span> <span class="op">&lt;</span> <span class="fl">0.1</span>, <span class="st">"RF"</span>, <span class="st">"LCMD"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>method_used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">imp_res</span><span class="op">$</span><span class="va">oob</span> <span class="op">&lt;</span> <span class="fl">0.5</span>, <span class="st">"RF"</span>, <span class="st">"LCMD"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; method_used</span></span>
 <span><span class="co">#&gt; LCMD   RF </span></span>
-<span><span class="co">#&gt;   22    4</span></span></code></pre></div>
+<span><span class="co">#&gt;   12   14</span></span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="step-5-batch-and-drift-normalisation-with-serrf">Step 5: Batch and drift normalisation with SERRF<a class="anchor" aria-label="anchor" href="#step-5-batch-and-drift-normalisation-with-serrf"></a>
@@ -312,16 +325,19 @@ methods.</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/dim.html" class="external-link">dim</a></span><span class="op">(</span><span class="va">clusters</span><span class="op">$</span><span class="va">clustered_df</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 171  33</span></span>
+<span><span class="co">#&gt; [1] 171  30</span></span>
 <span><span class="va">clusters</span><span class="op">$</span><span class="va">representatives_map</span></span>
 <span><span class="co">#&gt; $`SynthFeat@1`</span></span>
 <span><span class="co">#&gt; [1] "145.061@1.20" "146.064@1.22" "167.043@1.24"</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $`SynthFeat@2`</span></span>
-<span><span class="co">#&gt; [1] "203.053@2.50" "225.035@2.53"</span></span>
+<span><span class="co">#&gt; [1] "203.053@2.50" "204.056@2.52" "225.035@2.53"</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $`SynthFeat@3`</span></span>
-<span><span class="co">#&gt; [1] "181.071@3.80" "203.054@3.83"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "181.071@3.80" "203.054@3.83"</span></span>
+<span><span class="co">#&gt; </span></span>
+<span><span class="co">#&gt; $`SynthFeat@4`</span></span>
+<span><span class="co">#&gt; [1] "329.152@7.70" "330.155@7.72" "351.134@7.74"</span></span></code></pre></div>
 <p>The resulting <code>clusters$clustered_df</code> contains study
 samples with all metadata columns preserved alongside the final set of
 normalised, deduplicated features ready for downstream statistical

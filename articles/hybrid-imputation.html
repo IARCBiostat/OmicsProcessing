@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -124,31 +124,31 @@ Here we prepare <code>log_transformed_df</code> from
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span>
 <span></span>
 <span><span class="va">imputed_df</span> <span class="op">&lt;-</span> <span class="va">imputed_results</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
 <span></span>
-<span><span class="co"># Inspect feature-level OOB errors and RF vs LCMD split</span></span>
+<span><span class="co"># Inspect scale-invariant feature-level OOB NRMSE and RF vs LCMD split</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">imputed_results</span><span class="op">$</span><span class="va">oob</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt;  145.061@1.20  146.064@1.22  167.043@1.24  203.053@2.50  204.056@2.52 </span></span>
-<span><span class="co">#&gt;         0.159         0.107         0.175         0.138         0.215 </span></span>
+<span><span class="co">#&gt;         0.438         0.382         0.473         0.462         0.511 </span></span>
 <span><span class="co">#&gt;  225.035@2.53  312.118@2.55  181.071@3.80  203.054@3.83  265.112@5.10 </span></span>
-<span><span class="co">#&gt;         0.130         0.294         0.223         0.298         0.243 </span></span>
+<span><span class="co">#&gt;         0.425         0.831         0.523         0.605         0.601 </span></span>
 <span><span class="co">#&gt;  287.094@5.13  194.080@6.40  242.139@6.43  329.152@7.70  330.155@7.72 </span></span>
-<span><span class="co">#&gt;         0.289         0.317         0.390         0.097         0.250 </span></span>
+<span><span class="co">#&gt;         0.615         0.781         0.789         0.400         0.555 </span></span>
 <span><span class="co">#&gt;  351.134@7.74  118.086@0.85  132.102@1.95  156.077@3.15  175.119@4.45 </span></span>
-<span><span class="co">#&gt;         0.101         0.214         0.077         0.217         0.082 </span></span>
+<span><span class="co">#&gt;         0.396         0.466         0.292         0.440         0.304 </span></span>
 <span><span class="co">#&gt;  219.104@5.75  256.170@7.05  284.201@8.35  305.162@9.10  341.108@9.85 </span></span>
-<span><span class="co">#&gt;         0.420         0.299         0.384         0.314         0.320 </span></span>
+<span><span class="co">#&gt;         0.890         0.833         0.932         0.994         0.929 </span></span>
 <span><span class="co">#&gt; 388.245@10.60 </span></span>
-<span><span class="co">#&gt;         0.277</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>method_used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">imputed_results</span><span class="op">$</span><span class="va">oob</span> <span class="op">&lt;</span> <span class="fl">0.1</span>, <span class="st">"RF"</span>, <span class="st">"LCMD"</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co">#&gt;         0.825</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>method_used <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/ifelse.html" class="external-link">ifelse</a></span><span class="op">(</span><span class="va">imputed_results</span><span class="op">$</span><span class="va">oob</span> <span class="op">&lt;</span> <span class="fl">0.5</span>, <span class="st">"RF"</span>, <span class="st">"LCMD"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; method_used</span></span>
 <span><span class="co">#&gt; LCMD   RF </span></span>
-<span><span class="co">#&gt;   23    3</span></span>
+<span><span class="co">#&gt;   15   11</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">imputed_df</span><span class="op">[</span>, <span class="va">target_cols</span><span class="op">]</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
 <p><code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> combines two complementary
@@ -156,25 +156,98 @@ strategies:</p>
 <ul>
 <li>
 <strong>Random Forest (RF)</strong> via
-<code><a href="https://rdrr.io/pkg/missForest/man/missForest.html" class="external-link">missForest::missForest()</a></code> for features that are
-well-predicted by other variables (low OOBE).</li>
+<code><a href="../reference/run_rf_imputation.html">run_rf_imputation()</a></code> (<code><a href="https://rdrr.io/pkg/missForest/man/missForest.html" class="external-link">missForest::missForest()</a></code>)
+for features that are well-predicted by other variables (low OOB
+NRMSE).</li>
 <li>
 <strong>Left-Censored Missing Data (LCMD)</strong> via
-<code><a href="https://rdrr.io/pkg/imputeLCMD/man/impute.MAR.MNAR.html" class="external-link">imputeLCMD::impute.MAR.MNAR()</a></code> for features with higher
-OOBE.</li>
+<code><a href="../reference/run_lcmd_imputation.html">run_lcmd_imputation()</a></code> (column-wise QRILC / MinProb / MinDet
+with automatic log-space handling for positive right-skewed intensities)
+for features with higher OOB NRMSE.</li>
 </ul>
-<p>The function fits RF per feature, uses the out-of-bag error (OOBE) to
-decide whether to keep the RF estimate or switch that feature to LCMD,
-and returns:</p>
+<p>The function fits RF per feature, converts <code>missForest</code>’s
+per-variable OOB MSE into scale-invariant per-feature NRMSE
+(<code>sqrt(MSE / var_obs)</code>), uses
+<code>oobe_threshold = 0.5</code> (corresponding to out-of-bag
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>R</mi><mn>2</mn></msup><mo>&gt;</mo><mn>0.75</mn></mrow><annotation encoding="application/x-tex">R^2 &gt; 0.75</annotation></semantics></math>)
+to decide whether to keep the RF estimate or switch that feature to
+LCMD, and returns:</p>
 <ul>
 <li>
-<code>hybrid_rf_lcmd</code>: the combined result.</li>
+<code>hybrid_rf_lcmd</code>: the combined result (all rows retained;
+QC rows unchanged).</li>
 <li>
-<code>rf</code> / <code>lcmd</code>: per-method outputs.</li>
+<code>rf</code> / <code>lcmd</code>: per-method outputs (all rows
+retained; QC rows unchanged).</li>
 <li>
-<code>oob</code>: OOBE values (helpful for diagnostics).</li>
+<code>oob</code>: scale-invariant per-feature OOB NRMSE values
+(helpful for diagnostics).</li>
 </ul>
 <p>See the full reference: <a href="../reference/hybrid_imputation.html"><code>hybrid_imputation()</code></a>.</p>
+<div class="section level3">
+<h3 id="reproducing-results-from-version-1-3-1-or-earlier">Reproducing results from version 1.3.1 or earlier<a class="anchor" aria-label="anchor" href="#reproducing-results-from-version-1-3-1-or-earlier"></a>
+</h3>
+<p>Version 1.4.0 changed three defaults of
+<code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code>, so the same data and seed give
+different values than before unless you set them back:</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr class="header">
+<th></th>
+<th>Version 1.3.1 and earlier</th>
+<th>Version 1.4.0 (default)</th>
+<th>To reproduce earlier results</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Error used for routing</td>
+<td>raw out-of-bag MSE</td>
+<td>NRMSE</td>
+<td><code>oob_metric = "mse"</code></td>
+</tr>
+<tr class="even">
+<td>Threshold default</td>
+<td><code>0.1</code></td>
+<td><code>0.5</code></td>
+<td>
+<code>oobe_threshold = 0.1</code>, or the value you used</td>
+</tr>
+<tr class="odd">
+<td>LCMD imputation</td>
+<td>whole table via <code><a href="https://rdrr.io/pkg/imputeLCMD/man/impute.MAR.MNAR.html" class="external-link">imputeLCMD::impute.MAR.MNAR()</a></code>
+</td>
+<td>feature by feature</td>
+<td><code>control_LCMD = list(mode = "overall")</code></td>
+</tr>
+</tbody>
+</table>
+<p>With the same random seed, the call below returns the same values as
+version 1.3.1. Pass any <code>control_RF</code> and
+<code>control_LCMD</code> entries you used originally.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span> <span class="co"># the seed used in the original analysis</span></span>
+<span></span>
+<span><span class="va">imputed_as_before</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span>  <span class="va">log_transformed_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  oob_metric <span class="op">=</span> <span class="st">"mse"</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span>,</span>
+<span>  control_LCMD <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>mode <span class="op">=</span> <span class="st">"overall"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>Both settings remain valid choices, not only a way to match old
+output. Note that with <code>oob_metric = "mse"</code> the threshold is
+in the squared units of each feature, so it is not comparable across
+features on different scales, and that <code>mode = "overall"</code>
+works on the original scale and can return negative values for raw-scale
+intensities.</p>
+</div>
 <div class="section level3">
 <h3 id="handling-qc-samples-with-is_qc">Handling QC samples with <code>is_qc</code><a class="anchor" aria-label="anchor" href="#handling-qc-samples-with-is_qc"></a>
 </h3>
@@ -192,12 +265,12 @@ there are two main options.</p>
 <p>To include all rows in the hybrid imputation process, leave
 <code>is_qc</code> as <code>NULL</code> (or pass
 <code>rep(FALSE, nrow(log_transformed_df))</code>):</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">imputed_all</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
 <span>  <span class="va">log_transformed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
@@ -217,7 +290,7 @@ samples.</p>
 <p>Since QC rows in <code>example_metabolomics</code> are complete, we
 introduce a few missing values into QC rows below to demonstrate QC-only
 imputation:</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">df_qc_missing</span> <span class="op">&lt;-</span> <span class="va">log_transformed_df</span></span>
 <span><span class="va">qc_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">df_qc_missing</span><span class="op">$</span><span class="va">is_qc</span><span class="op">)</span></span>
@@ -232,7 +305,7 @@ imputation:</p>
 <span>  <span class="va">df_qc_missing</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="op">!</span><span class="va">df_qc_missing</span><span class="op">$</span><span class="va">is_qc</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
@@ -248,7 +321,7 @@ imputation:</p>
 </h3>
 <p>You can tweak both engines via <code>control_RF</code> and
 <code>control_LCMD</code>:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">my_control_RF</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  parallelize <span class="op">=</span> <span class="st">"no"</span>,</span>
 <span>  mtry <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">floor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">target_cols</span><span class="op">)</span><span class="op">)</span><span class="op">)</span>,</span>
@@ -259,8 +332,8 @@ imputation:</p>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">my_control_LCMD</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
-<span>  method.MAR <span class="op">=</span> <span class="st">"KNN"</span>,</span>
-<span>  method.MNAR <span class="op">=</span> <span class="st">"QRILC"</span></span>
+<span>  method.MNAR <span class="op">=</span> <span class="st">"QRILC"</span>,</span>
+<span>  log_transform <span class="op">=</span> <span class="st">"auto"</span></span>
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="va">df_rf_lcmd_hybrid</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
@@ -268,7 +341,7 @@ imputation:</p>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  control_LCMD <span class="op">=</span> <span class="va">my_control_LCMD</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="va">my_control_RF</span></span>
 <span><span class="op">)</span></span>
@@ -280,11 +353,47 @@ imputation:</p>
 <div class="section level3">
 <h3 id="parallelising-the-rf-step-missforest">Parallelising the RF step (<code>missForest</code>)<a class="anchor" aria-label="anchor" href="#parallelising-the-rf-step-missforest"></a>
 </h3>
-<p><code><a href="../reference/run_rf_imputation.html">run_rf_imputation()</a></code> manages cluster registration
-automatically when you set <code>parallelize = "variables"</code> (or
-<code>"forests"</code>) and <code>n_cores</code> inside
-<code>control_RF</code>:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<p>Parallel execution needs <strong>two</strong> entries in
+<code>control_RF</code>: <code>parallelize</code>
+(<code>"variables"</code> or <code>"forests"</code>) and
+<code>n_cores</code> above 1. <code>n_cores</code> defaults to
+<code>1</code>, so setting <code>parallelize</code> on its own does not
+run in parallel:</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Runs sequentially and gives a warning: n_cores was not set</span></span>
+<span><span class="va">imputed_not_parallel</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span>  <span class="va">log_transformed_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>parallelize <span class="op">=</span> <span class="st">"variables"</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `parallelize = "variables"` was requested but `n_cores` is not set</span></span>
+<span><span class="co">#&gt; to a value above 1, so missForest runs sequentially. Set `n_cores` in</span></span>
+<span><span class="co">#&gt; `control_RF` to run in parallel, for example `n_cores = 4`.</span></span>
+<span></span>
+<span><span class="co"># Runs in parallel on 4 workers</span></span>
+<span><span class="va">imputed_parallel_4</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/hybrid_imputation.html">hybrid_imputation</a></span><span class="op">(</span></span>
+<span>  <span class="va">log_transformed_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>parallelize <span class="op">=</span> <span class="st">"variables"</span>, n_cores <span class="op">=</span> <span class="fl">4</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<blockquote>
+<p><strong>Behaviour change in version 1.4.0.</strong> In version 1.3.1
+and earlier, <code>n_cores</code> defaulted to all detected cores, so
+<code>parallelize</code> alone was enough. The default is now
+<code>1</code> because the detected count is the whole machine, which on
+a shared cluster is more than your job was allocated. To get the
+previous behaviour on your own machine, pass
+<code>n_cores = parallel::detectCores()</code>. On a cluster, pass the
+number of cores your job requested, for example
+<code>n_cores = as.integer(Sys.getenv("SLURM_CPUS_PER_TASK"))</code>
+under SLURM.</p>
+</blockquote>
+<p><code><a href="../reference/run_rf_imputation.html">run_rf_imputation()</a></code> registers the workers and releases
+them when it finishes, including when the imputation fails. A fuller
+example:</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ctrl_parallel_RF</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  parallelize <span class="op">=</span> <span class="st">"variables"</span>, <span class="co"># or "forests"</span></span>
 <span>  n_cores <span class="op">=</span> <span class="fl">2</span>,</span>
@@ -300,7 +409,7 @@ automatically when you set <code>parallelize = "variables"</code> (or
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_transformed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="va">ctrl_parallel_RF</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Guidance:</p>
@@ -309,6 +418,10 @@ automatically when you set <code>parallelize = "variables"</code> (or
 <code>"forests"</code> spreads trees instead.</li>
 <li>Keep <code>ntree</code> reasonable when parallelising to avoid
 memory pressure.</li>
+<li>
+<code>n_cores</code> is capped at the number of target columns.</li>
+<li>Parallel runs are not reproducible from a seed. To reproduce a
+result exactly, run sequentially.</li>
 </ul>
 <p>Tips:</p>
 <ul>

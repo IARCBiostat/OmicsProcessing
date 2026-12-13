@@ -95,7 +95,7 @@ summary_df <- data.frame(
 )
 summary_df
 #>   median_qc_sd_before median_qc_sd_after pct_reduction
-#> 1              0.5892             0.0955          83.8
+#> 1              0.5892             0.0954          83.8
 ```
 
 [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)

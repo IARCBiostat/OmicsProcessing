@@ -9,7 +9,7 @@ imputation_method. Supported methods include &quot;LOD&quot;, &quot;1/5th&quot;,
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -61,7 +61,10 @@ imputation_method. Supported methods include &quot;LOD&quot;, &quot;1/5th&quot;,
 <span>  df_meta_features <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  imputation_method <span class="op">=</span> <span class="st">"mean"</span>,</span>
 <span>  col_features <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  col_LOD <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  col_LOD <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  knn_k <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  lcmd_log_transform <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"always"</span>, <span class="st">"never"</span><span class="op">)</span>,</span>
+<span>  rf_n_cores <span class="op">=</span> <span class="fl">1L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -88,6 +91,28 @@ imputation_method. Supported methods include &quot;LOD&quot;, &quot;1/5th&quot;,
 
 <dt id="arg-col-lod">col_LOD<a class="anchor" aria-label="anchor" href="#arg-col-lod"></a></dt>
 <dd><p>(Optional) Character name of the column in <code>df_meta_features</code> containing the limit of detection (LOD) values, required for "LOD" imputation.</p></dd>
+
+
+<dt id="arg-knn-k">knn_k<a class="anchor" aria-label="anchor" href="#arg-knn-k"></a></dt>
+<dd><p>Positive integer number of nearest neighboring features for
+<code>imputation_method = "KNN"</code> (default <code>10L</code>). Features are standardized
+before distance calculation, sign-aligned so positively and negatively
+correlated neighbors both contribute, inverse-distance-squared weighted,
+and back-transformed to original units.</p></dd>
+
+
+<dt id="arg-lcmd-log-transform">lcmd_log_transform<a class="anchor" aria-label="anchor" href="#arg-lcmd-log-transform"></a></dt>
+<dd><p>Character string controlling log-space imputation for
+<code>imputation_method = "LCMD"</code>: <code>"auto"</code> (default; automatically applies
+<code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log()</a></code> / <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp()</a></code> for strictly positive right-skewed features or when raw
+QRILC would draw non-positive values), <code>"always"</code>, or <code>"never"</code>.</p></dd>
+
+
+<dt id="arg-rf-n-cores">rf_n_cores<a class="anchor" aria-label="anchor" href="#arg-rf-n-cores"></a></dt>
+<dd><p>Positive integer number of CPU cores for
+<code>imputation_method = "RF"</code> (default <code>1L</code>, sequential execution via
+<code><a href="run_rf_imputation.html">run_rf_imputation()</a></code>). Values <code>&gt; 1L</code> enable variable-level parallelization
+with guaranteed <code><a href="https://rdrr.io/r/base/on.exit.html" class="external-link">on.exit()</a></code> cluster cleanup.</p></dd>
 
 </dl></div>
     <div class="section level2">

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9001</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9002</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -58,18 +58,39 @@
 <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> now rejects <code>NA</code> entries in <code>is_qc</code>.</li>
 <li>
 <code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now stops with a clear error when <code>df</code> is not a data frame (for example a matrix) or has non-numeric columns. Matrix input was never documented but happened to work in earlier versions.</li>
+<li>
+<code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> now routes features on a scale-invariant out-of-bag NRMSE instead of the raw MSE, and the default <code>oobe_threshold</code> changed from <code>0.1</code> to <code>0.5</code>. The returned <code>oob</code> holds NRMSE values.</li>
+<li>
+<code><a href="../reference/run_lcmd_imputation.html">run_lcmd_imputation()</a></code>, and so <code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code>, now imputes each feature on its own (<code>mode = "column-wise"</code>), on the log scale for strictly positive right-skewed features. Previously the whole table was passed to <code><a href="https://rdrr.io/pkg/imputeLCMD/man/impute.MAR.MNAR.html" class="external-link">imputeLCMD::impute.MAR.MNAR()</a></code>.</li>
+<li>To reproduce <code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> results from version 1.3.1 or earlier, use the same seed with <code>oob_metric = "mse"</code>, <code>oobe_threshold = 0.1</code> and <code>control_LCMD = list(mode = "overall")</code>.</li>
+<li>
+<code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> now stops with a clear message when <code>is_qc</code> contains <code>NA</code> or is not logical or numeric. A numeric 0/1 indicator is still accepted, as in earlier versions.</li>
+<li>
+<code><a href="../reference/run_rf_imputation.html">run_rf_imputation()</a></code>: <code>oob</code> is now NRMSE; the raw MSE is returned as <code>oob_mse</code>. <code>n_cores</code> defaults to <code>1</code> (previously all detected cores), so parallel execution needs both <code>parallelize</code> and <code>n_cores</code>. Setting <code>parallelize</code> alone runs sequentially and gives a warning.</li>
+<li>
+<code>impute_data("KNN")</code> now uses a standardised, distance-weighted KNN written in this package instead of <code><a href="https://rdrr.io/pkg/impute/man/impute.knn.html" class="external-link">impute::impute.knn()</a></code>.</li>
+<li>
+<code>impute_data("LCMD")</code> now imputes each feature on its own and treats every missing value as left-censored; it no longer separates missing-at-random values.</li>
+<li>
+<code>impute_data("RF")</code> now runs sequentially by default (new argument <code>rf_n_cores</code>); it previously started 7 workers.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="new-features-development-version">New features<a class="anchor" aria-label="anchor" href="#new-features-development-version"></a></h3>
 <ul><li>
 <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> gains <code>impute_method = "median"</code> for log-transformed, Olink NPX, negative-valued or missing-at-random data.</li>
+<li>
+<code><a href="../reference/hybrid_imputation.html">hybrid_imputation()</a></code> gains <code>oob_metric</code> (<code>"nrmse"</code> or <code>"mse"</code>).</li>
+<li>
+<code>control_LCMD</code> gains <code>mode</code> (<code>"column-wise"</code> or <code>"overall"</code>), <code>log_transform</code>, <code>tune.sigma</code> and <code>q</code>. Entries that have no effect in column-wise mode now give a warning.</li>
+<li>
+<code><a href="../reference/impute_data.html">impute_data()</a></code> gains <code>knn_k</code>, <code>lcmd_log_transform</code> and <code>rf_n_cores</code>.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
-<ul><li>
-<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> no longer fails on 5 to 30 samples; fewer than 5 samples are skipped with a warning.</li>
-<li>
-<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now respects <code>verbose = FALSE</code>.</li>
+<ul><li><p><code>impute_data("PPCA")</code> no longer fails.</p></li>
+<li><p>Random-forest workers are released even when imputation fails.</p></li>
+<li><p><code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> no longer fails on 5 to 30 samples; fewer than 5 samples are skipped with a warning.</p></li>
+<li><p><code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now respects <code>verbose = FALSE</code>.</p></li>
 </ul></div>
 </div>
     <div class="section level2">

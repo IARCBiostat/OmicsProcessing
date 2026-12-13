@@ -138,12 +138,21 @@ df_clean <- df_clean %>%
 ## Step 4: Hybrid imputation (RF + LCMD)
 
 Impute missing values in non-QC samples by fitting Random Forest
-(`missForest`) and Left-Censored Missing Data (`imputeLCMD`), selecting
-RF for features with OOB error below `oobe_threshold = 0.1` and LCMD
-otherwise. QC rows are excluded from model fitting via `is_qc`. See
-[Hybrid
+([`run_rf_imputation()`](https://iarcbiostat.github.io/OmicsProcessing/reference/run_rf_imputation.md))
+and feature-wise Left-Censored Missing Data
+([`run_lcmd_imputation()`](https://iarcbiostat.github.io/OmicsProcessing/reference/run_lcmd_imputation.md)),
+selecting RF for features with scale-invariant out-of-bag NRMSE below
+`oobe_threshold = 0.5` ($`R^2_{\text{OOB}} > 0.75`$) and LCMD otherwise.
+QC rows are excluded from model fitting via `is_qc`. See [Hybrid
 imputation](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.md)
 for QC imputation strategies and engine control options.
+
+> **Behaviour change in version 1.4.0.** Routing now uses NRMSE with a
+> default threshold of `0.5` (previously raw MSE with `0.1`), and LCMD
+> is applied feature by feature. To reproduce results from version 1.3.1
+> or earlier, pass `oob_metric = "mse"`, `oobe_threshold = 0.1` and
+> `control_LCMD = list(mode = "overall")`; see [Hybrid
+> imputation](https://iarcbiostat.github.io/OmicsProcessing/articles/hybrid-imputation.html#reproducing-results-from-version-1.3.1-or-earlier).
 
 ``` r
 
@@ -154,16 +163,16 @@ imp_res <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", df_clean$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = list(verbose = FALSE)
 )
 #> Running missForest::missForest in sequential mode (parallelize = 'no').
 
 df_imputed <- imp_res$hybrid_rf_lcmd
-table(method_used = ifelse(imp_res$oob < 0.1, "RF", "LCMD"))
+table(method_used = ifelse(imp_res$oob < 0.5, "RF", "LCMD"))
 #> method_used
 #> LCMD   RF 
-#>   22    4
+#>   12   14
 ```
 
 ## Step 5: Batch and drift normalisation with SERRF
@@ -253,16 +262,19 @@ clusters <- cluster_features_by_retention_time(
 )
 
 dim(clusters$clustered_df)
-#> [1] 171  33
+#> [1] 171  30
 clusters$representatives_map
 #> $`SynthFeat@1`
 #> [1] "145.061@1.20" "146.064@1.22" "167.043@1.24"
 #> 
 #> $`SynthFeat@2`
-#> [1] "203.053@2.50" "225.035@2.53"
+#> [1] "203.053@2.50" "204.056@2.52" "225.035@2.53"
 #> 
 #> $`SynthFeat@3`
 #> [1] "181.071@3.80" "203.054@3.83"
+#> 
+#> $`SynthFeat@4`
+#> [1] "329.152@7.70" "330.155@7.72" "351.134@7.74"
 ```
 
 The resulting `clusters$clustered_df` contains study samples with all

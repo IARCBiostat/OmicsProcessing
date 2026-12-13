@@ -169,7 +169,7 @@ reference](https://iarcbiostat.github.io/OmicsProcessing/reference/index.md).
 - [`resolve_target_cols()`](https://iarcbiostat.github.io/OmicsProcessing/reference/resolve_target_cols.md)
   : Resolve Target Columns from Names or Regex
 - [`run_lcmd_imputation()`](https://iarcbiostat.github.io/OmicsProcessing/reference/run_lcmd_imputation.md)
-  : Run LCMD Imputation (Overall)
+  : Run LCMD Imputation (Feature-Wise)
 - [`run_rf_imputation()`](https://iarcbiostat.github.io/OmicsProcessing/reference/run_rf_imputation.md)
   : Run Random Forest Imputation with Optional Parallelization
 - [`transform_data()`](https://iarcbiostat.github.io/OmicsProcessing/reference/transform_data.md)
