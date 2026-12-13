@@ -27,7 +27,7 @@
 #'     \item{\code{n_cores}}{(Internal) Number of CPU cores to use if \code{parallelize} is not "no" (default \code{1L}). Removed before calling \code{missForest()}.}
 #'   }
 #'
-#' @return A list with two components:
+#' @return A list with three components:
 #' \describe{
 #'   \item{imputed}{A data frame of the same shape as the input subset, with imputed values.}
 #'   \item{oob}{A named numeric vector of scale-invariant per-feature out-of-bag
@@ -36,6 +36,10 @@
 #'     \code{variablewise = TRUE}. Values of \code{0} indicate zero OOB error
 #'     (or no missing values in that feature); \code{NA} indicates the OOB error
 #'     could not be computed (e.g., zero-variance observed column).}
+#'   \item{oob_mse}{A named numeric vector of the raw per-feature out-of-bag
+#'     errors as returned by \code{missForest} (the mean squared error for
+#'     numeric features when \code{variablewise = TRUE}). This is the value
+#'     that \code{oob} held in version 1.3.1 and earlier.}
 #' }
 #'
 #' @seealso \code{\link[missForest]{missForest}}, \code{\link{resolve_target_cols}},
@@ -135,7 +139,7 @@ run_rf_imputation <- function(df, target_cols, control_RF = list()) {
         feature_oob <- raw_oob
     }
 
-    list(imputed = rf_result$ximp, oob = feature_oob)
+    list(imputed = rf_result$ximp, oob = feature_oob, oob_mse = raw_oob)
 }
 
 #' @noRd
@@ -288,12 +292,38 @@ impute_lcmd_columnwise <- function(mat,
 #' @param target_cols A character vector of column names (or regex) to be imputed.
 #' @param control_LCMD A named list of optional arguments:
 #'   \describe{
-#'     \item{\code{method.MNAR}}{MNAR imputation method: \code{"QRILC"} (default), \code{"MinProb"}, or \code{"MinDet"}.}
-#'     \item{\code{method.MAR}}{Retained for backward-compatible validation (\code{"KNN"}, \code{"MLE"}, or \code{"SVD"}).}
-#'     \item{\code{tune.sigma}}{Numeric SD scaling factor for QRILC / column-wise MinProb (default \code{0.3}).}
-#'     \item{\code{q}}{Lower-tail quantile used by \code{"MinProb"} / \code{"MinDet"} (default \code{0.01}).}
-#'     \item{\code{log_transform}}{One of \code{"auto"} (default), \code{"always"}, or \code{"never"} controlling log-space imputation for strictly positive right-skewed features.}
+#'     \item{\code{mode}}{\code{"column-wise"} (default) imputes each feature
+#'       independently as described above. \code{"overall"} passes the whole
+#'       table to \code{imputeLCMD::impute.MAR.MNAR()} with every missing value
+#'       treated as left-censored, which is the method used in version 1.3.1
+#'       and earlier. See the section on imputation modes.}
+#'     \item{\code{method.MNAR}}{MNAR imputation method. With
+#'       \code{mode = "column-wise"}: \code{"QRILC"} (default),
+#'       \code{"MinProb"}, or \code{"MinDet"}. With \code{mode = "overall"}:
+#'       any method accepted by \code{imputeLCMD::impute.MAR.MNAR()}.}
+#'     \item{\code{method.MAR}}{Used only with \code{mode = "overall"}, where it
+#'       is forwarded to \code{imputeLCMD::impute.MAR.MNAR()}. With
+#'       \code{mode = "column-wise"} it has no effect and a warning is issued
+#'       if it is supplied.}
+#'     \item{\code{tune.sigma}}{Numeric SD scaling factor for QRILC / column-wise MinProb (default \code{0.3}). Column-wise mode only.}
+#'     \item{\code{q}}{Lower-tail quantile used by \code{"MinProb"} / \code{"MinDet"} (default \code{0.01}). Column-wise mode only.}
+#'     \item{\code{log_transform}}{One of \code{"auto"} (default), \code{"always"}, or \code{"never"} controlling log-space imputation for strictly positive right-skewed features. Column-wise mode only.}
 #'   }
+#'   With \code{mode = "overall"}, any further entries accepted by
+#'   \code{imputeLCMD::impute.MAR.MNAR()} are forwarded to it.
+#'
+#' @section Imputation modes:
+#' Two modes are available through \code{control_LCMD$mode}.
+#'
+#' \code{"column-wise"} (the default from version 1.4.0) imputes each feature
+#' from its own lower tail and can work on the log scale, so strictly positive
+#' intensities never receive non-positive values.
+#'
+#' \code{"overall"} is the method used in version 1.3.1 and earlier. The whole
+#' table is passed to \code{imputeLCMD::impute.MAR.MNAR()} on its original
+#' scale. On raw-scale intensities this can produce negative values. Use it to
+#' reproduce results obtained with version 1.3.1 or earlier: with the same
+#' data, options and random seed, it returns the same values.
 #'
 #' @return A data frame of the same shape, column names, and row names as the
 #'   selected subset of \code{df}, with missing values imputed.
@@ -303,6 +333,19 @@ run_lcmd_imputation <- function(df, target_cols, control_LCMD = list()) {
 
     data_to_impute <- df[, target_cols, drop = FALSE]
     check_dataframe_validity(data_to_impute)
+
+    mode <- control_LCMD$mode
+    if (is.null(mode)) {
+        mode <- "column-wise"
+    }
+    if (!is.character(mode) || length(mode) != 1L || !mode %in% c("column-wise", "overall")) {
+        stop("LCMD imputation failed: invalid `mode`. Choose from: column-wise, overall.")
+    }
+    control_LCMD$mode <- NULL
+
+    if (identical(mode, "overall")) {
+        return(run_lcmd_overall(data_to_impute, target_cols, control_LCMD))
+    }
 
     default_args <- list(
         method.MAR = "KNN",
@@ -323,6 +366,17 @@ run_lcmd_imputation <- function(df, target_cols, control_LCMD = list()) {
         stop("LCMD imputation failed: invalid `log_transform` ('", cfg$log_transform, "'). Choose from: auto, always, never.")
     }
 
+    # Tell the user about entries that the column-wise engine does not use
+    ignored_args <- setdiff(names(control_LCMD), c("method.MNAR", "tune.sigma", "q", "log_transform"))
+    if (length(ignored_args) > 0L) {
+        warning(
+            "`control_LCMD` entries with no effect when `mode = \"column-wise\"`: ",
+            paste(ignored_args, collapse = ", "),
+            ". Use `mode = \"overall\"` to forward them to `imputeLCMD::impute.MAR.MNAR()`.",
+            call. = FALSE
+        )
+    }
+
     result <- impute_lcmd_columnwise(
         mat = as.matrix(data_to_impute),
         method.MNAR = cfg$method.MNAR,
@@ -337,6 +391,50 @@ run_lcmd_imputation <- function(df, target_cols, control_LCMD = list()) {
     colnames(imputed_df) <- target_cols
 
     return(imputed_df)
+}
+
+#' Whole-table LCMD imputation via imputeLCMD::impute.MAR.MNAR()
+#'
+#' The `mode = "overall"` engine behind [run_lcmd_imputation()]. Every missing
+#' value is flagged as left-censored (MNAR) and the table is imputed in one
+#' call on its original scale. This is the method used in version 1.3.1 and
+#' earlier; keep the sequence of calls unchanged so results stay reproducible.
+#'
+#' @noRd
+run_lcmd_overall <- function(data_to_impute, target_cols, control_LCMD = list()) {
+    default_args <- list(
+        method.MAR = "KNN",
+        method.MNAR = "QRILC"
+    )
+
+    # Set all values as MNAR in the model selector
+    model_selector <- imputeLCMD::model.Selector(data_to_impute)
+    model_selector[[1]] <- rep(0, length(model_selector[[1]])) # 0 = MNAR
+
+    imputation_args <- utils::modifyList(
+        c(
+            list(dataSet.mvs = as.matrix(data_to_impute), model.selector = model_selector),
+            default_args
+        ),
+        control_LCMD
+    )
+
+    imputation_args <- filter_function_args(imputation_args, imputeLCMD::impute.MAR.MNAR)
+
+    result <- try(
+        do.call(imputeLCMD::impute.MAR.MNAR, imputation_args),
+        silent = TRUE
+    )
+
+    if (inherits(result, "try-error")) {
+        stop("LCMD imputation failed: ", conditionMessage(attr(result, "condition")))
+    }
+
+    imputed_df <- as.data.frame(result)
+    rownames(imputed_df) <- rownames(data_to_impute)
+    colnames(imputed_df) <- target_cols
+
+    imputed_df
 }
 
 #' Standardized, sign-aligned, distance-weighted feature-wise KNN imputation

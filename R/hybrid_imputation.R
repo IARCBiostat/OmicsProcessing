@@ -33,23 +33,47 @@
 #'   rows are QC samples. Defaults to all `FALSE`.
 #' @param method Imputation strategy to use (currently only \code{"RF-LCMD"} supported).
 #' @param oobe_threshold Positive numeric scalar (default \code{0.5}, i.e.
-#'   out-of-bag \eqn{R^2 > 0.75}). Features with RF NRMSE strictly below this
-#'   threshold use RF; others use LCMD.
+#'   out-of-bag \eqn{R^2 > 0.75} when \code{oob_metric = "nrmse"}). Features
+#'   whose RF out-of-bag error is strictly below this threshold use RF; others
+#'   use LCMD. The threshold is on the scale of \code{oob_metric}.
 #' @param control_RF A named list of control arguments forwarded to
 #'   \code{\link{run_rf_imputation}} (and \code{missForest::missForest()}),
 #'   including internal \code{n_cores} (default \code{1L}).
 #' @param control_LCMD A named list of control arguments forwarded to
-#'   \code{\link{run_lcmd_imputation}}, supporting \code{method.MNAR}
-#'   (\code{"QRILC"}, \code{"MinProb"}, or \code{"MinDet"}),
+#'   \code{\link{run_lcmd_imputation}}, supporting \code{mode}
+#'   (\code{"column-wise"}, the default, or \code{"overall"}),
+#'   \code{method.MNAR} (\code{"QRILC"}, \code{"MinProb"}, or \code{"MinDet"}),
 #'   \code{log_transform} (\code{"auto"}, \code{"always"}, or \code{"never"}),
 #'   \code{tune.sigma}, and \code{q}.
+#' @param oob_metric Out-of-bag error measure compared with
+#'   \code{oobe_threshold}. \code{"nrmse"} (default) uses the scale-invariant
+#'   per-feature NRMSE. \code{"mse"} uses the raw per-feature mean squared
+#'   error returned by \code{missForest}, which is in the squared units of each
+#'   feature; this is the measure used in version 1.3.1 and earlier.
+#'
+#' @section Reproducing results from version 1.3.1 or earlier:
+#' Version 1.4.0 changed three defaults: features are routed on NRMSE instead
+#' of raw MSE, \code{oobe_threshold} went from \code{0.1} to \code{0.5}, and
+#' LCMD imputation is done feature by feature instead of on the whole table.
+#' To obtain the same values as version 1.3.1 or earlier, use the same random
+#' seed and set
+#' \preformatted{
+#' hybrid_imputation(
+#'   df, target_cols,
+#'   oob_metric     = "mse",
+#'   oobe_threshold = 0.1,   # the previous default; use your own value if you set one
+#'   control_LCMD   = list(mode = "overall")
+#' )
+#' }
+#' Any \code{control_RF} and \code{control_LCMD} entries used originally must
+#' be passed again.
 #'
 #' @return A named list with the following components:
 #' \describe{
 #'   \item{hybrid_rf_lcmd}{The fully imputed data frame combining RF and LCMD decisions (all rows retained; QC rows returned unchanged).}
 #'   \item{rf}{The RF-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
 #'   \item{lcmd}{The LCMD-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
-#'   \item{oob}{A named numeric vector of scale-invariant per-feature out-of-bag NRMSE values from RF.}
+#'   \item{oob}{A named numeric vector of per-feature out-of-bag errors from RF, on the scale chosen by \code{oob_metric} (NRMSE by default).}
 #' }
 #'
 #' @seealso \code{\link{run_rf_imputation}}, \code{\link{run_lcmd_imputation}}
@@ -61,8 +85,10 @@ hybrid_imputation <- function(df,
                               method = c("RF-LCMD"),
                               oobe_threshold = 0.5,
                               control_RF = list(),
-                              control_LCMD = list()) {
+                              control_LCMD = list(),
+                              oob_metric = c("nrmse", "mse")) {
     method <- match.arg(method)
+    oob_metric <- match.arg(oob_metric)
 
     if (is.null(is_qc)) {
         is_qc <- rep(FALSE, nrow(df))
@@ -82,12 +108,12 @@ hybrid_imputation <- function(df,
     # --- RF Imputation ---
     rf_result <- run_rf_imputation(df_non_qc, target_cols, control_RF)
     df_rf <- rf_result$imputed
-    oob <- rf_result$oob
+    oob <- if (identical(oob_metric, "mse")) rf_result$oob_mse else rf_result$oob
 
     # --- LCMD Imputation ---
     df_lcmd <- run_lcmd_imputation(df_non_qc, target_cols, control_LCMD)
 
-    # --- Combine RF and LCMD based on OOBE (per-feature NRMSE) ---
+    # --- Combine RF and LCMD based on OOBE (per-feature NRMSE or raw MSE) ---
     hybrid <- df_non_qc[, target_cols, drop = FALSE]
 
     for (feature in target_cols) {

@@ -35,10 +35,16 @@ test_that("run_rf_imputation returns correct structure and dimensions", {
     result <- run_rf_imputation(df, target_cols = c("A", "B", "C", "D"), control_RF = list(parallelize = "no", ntree = 10, maxiter = 2))
 
     expect_type(result, "list")
-    expect_named(result, c("imputed", "oob"))
+    expect_named(result, c("imputed", "oob", "oob_mse"))
     expect_s3_class(result$imputed, "data.frame")
     expect_equal(dim(result$imputed), dim(df[, c("A", "B", "C", "D")]))
     expect_true(all(names(result$oob) %in% c("A", "B", "C", "D")))
+
+    # oob is the raw per-feature MSE (oob_mse) normalised by the observed variance
+    cols <- c("A", "B", "C", "D")
+    expect_named(result$oob_mse, cols)
+    obs_var <- vapply(df[, cols], stats::var, numeric(1), na.rm = TRUE)
+    expect_equal(unname(result$oob), unname(sqrt(result$oob_mse / obs_var)))
 })
 
 

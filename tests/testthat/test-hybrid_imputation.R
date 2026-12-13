@@ -82,3 +82,69 @@ test_that("hybrid_imputation retains QC rows unchanged and routes features scale
   expect_identical(res2$hybrid_rf_lcmd$f1, res2$rf$f1)
   expect_identical(res2$hybrid_rf_lcmd$f4, res2$lcmd$f4)
 })
+
+test_that("oob_metric = 'mse' routes on the raw out-of-bag MSE", {
+  set.seed(42)
+  n <- 60
+  x <- rnorm(n, 10, 2)
+  df <- data.frame(
+    f1 = x + rnorm(n, 0, 0.15),
+    f2 = 2 * x + rnorm(n, 0, 0.15),
+    f3 = -1.5 * x + rnorm(n, 0, 0.15),
+    f4 = rnorm(n, 5, 1)
+  )
+  df$f1[1:4] <- NA_real_
+  df$f4[5:8] <- NA_real_
+  ctrl <- list(ntree = 40, maxiter = 3, verbose = FALSE)
+
+  set.seed(99)
+  rf_only <- suppressMessages(run_rf_imputation(df, colnames(df), ctrl))
+
+  # A threshold between the two raw MSE values sends f1 to RF and f4 to LCMD
+  expect_lt(rf_only$oob_mse[["f1"]], rf_only$oob_mse[["f4"]])
+  thr <- mean(rf_only$oob_mse[c("f1", "f4")])
+
+  set.seed(99)
+  res <- suppressMessages(hybrid_imputation(
+    df,
+    target_cols = colnames(df),
+    oob_metric = "mse",
+    oobe_threshold = thr,
+    control_RF = ctrl
+  ))
+  expect_identical(res$oob, rf_only$oob_mse)
+  expect_identical(res$hybrid_rf_lcmd$f1, res$rf$f1)
+  expect_identical(res$hybrid_rf_lcmd$f4, res$lcmd$f4)
+
+  expect_error(
+    hybrid_imputation(df, colnames(df), oob_metric = "rmse"),
+    "'arg' should be one of"
+  )
+})
+
+test_that("hybrid_imputation forwards control_LCMD mode = 'overall'", {
+  set.seed(42)
+  n <- 60
+  df <- data.frame(
+    f1 = rnorm(n, 10, 2),
+    f2 = rnorm(n, 5, 1),
+    f3 = rnorm(n, 20, 3)
+  )
+  df$f1[df$f1 < stats::quantile(df$f1, 0.1)] <- NA_real_
+  df$f2[1:5] <- NA_real_
+  ctrl <- list(ntree = 20, maxiter = 2, verbose = FALSE)
+
+  set.seed(5)
+  res <- suppressMessages(hybrid_imputation(
+    df,
+    target_cols = colnames(df),
+    control_RF = ctrl,
+    control_LCMD = list(mode = "overall")
+  ))
+
+  # Same seed and same call order: RF first, then whole-table LCMD
+  set.seed(5)
+  invisible(suppressMessages(run_rf_imputation(df, colnames(df), ctrl)))
+  expected_lcmd <- run_lcmd_imputation(df, colnames(df), list(mode = "overall"))
+  expect_equal(unname(as.matrix(res$lcmd)), unname(as.matrix(expected_lcmd)))
+})

@@ -157,3 +157,53 @@ test_that("LCMD supports log-scale data with negative values and explicit log_tr
     "strictly positive"
   )
 })
+
+test_that("mode = 'overall' matches imputeLCMD::impute.MAR.MNAR() on the whole table", {
+  set.seed(11)
+  n <- 50
+  df <- data.frame(
+    A = stats::rnorm(n, mean = 10, sd = 2),
+    B = stats::rnorm(n, mean = 20, sd = 3),
+    C = stats::rnorm(n, mean = 5, sd = 1)
+  )
+  rownames(df) <- sprintf("S%02d", seq_len(n))
+  df$A[df$A < stats::quantile(df$A, 0.15)] <- NA_real_
+  df$B[df$B < stats::quantile(df$B, 0.10)] <- NA_real_
+
+  set.seed(123)
+  res <- run_lcmd_imputation(df, c("A", "B", "C"), control_LCMD = list(mode = "overall"))
+
+  # Reference: the call made by version 1.3.1, every value flagged as MNAR
+  set.seed(123)
+  selector <- imputeLCMD::model.Selector(df)
+  selector[[1]] <- rep(0, length(selector[[1]]))
+  ref <- imputeLCMD::impute.MAR.MNAR(
+    as.matrix(df),
+    model.selector = selector,
+    method.MAR = "KNN",
+    method.MNAR = "QRILC"
+  )
+
+  expect_false(anyNA(res))
+  expect_equal(unname(as.matrix(res)), unname(as.matrix(ref)))
+  expect_equal(rownames(res), rownames(df))
+  expect_equal(colnames(res), c("A", "B", "C"))
+})
+
+test_that("control_LCMD mode is validated and unused entries are reported", {
+  set.seed(12)
+  df <- data.frame(A = stats::rnorm(30, 10, 2), B = stats::rnorm(30, 20, 3))
+  df$A[1:4] <- NA_real_
+
+  expect_error(
+    run_lcmd_imputation(df, c("A", "B"), control_LCMD = list(mode = "row-wise")),
+    "invalid `mode`"
+  )
+  expect_warning(
+    run_lcmd_imputation(df, c("A", "B"), control_LCMD = list(method.MAR = "KNN")),
+    "no effect when `mode = \"column-wise\"`: method.MAR"
+  )
+  expect_no_warning(
+    run_lcmd_imputation(df, c("A", "B"), control_LCMD = list(method.MNAR = "MinProb", q = 0.05))
+  )
+})
