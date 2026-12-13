@@ -11,7 +11,8 @@ hybrid_imputation(
   method = c("RF-LCMD"),
   oobe_threshold = 0.5,
   control_RF = list(),
-  control_LCMD = list()
+  control_LCMD = list(),
+  oob_metric = c("nrmse", "mse")
 )
 }
 \arguments{
@@ -24,24 +25,32 @@ modified in the returned data frames. Non-target columns are retained but
 are not imputed or used for method selection. If \code{NULL}, target columns are
 resolved automatically using \code{resolve_target_cols()}.}
 
-\item{is_qc}{A logical vector (length \code{nrow(df)}, no \code{NA}s)
-indicating which rows are QC samples. Defaults to all \code{FALSE}.}
+\item{is_qc}{A logical vector (length \code{nrow(df)}, no \code{NA}s) indicating which
+rows are QC samples. Defaults to all \code{FALSE}.}
 
 \item{method}{Imputation strategy to use (currently only \code{"RF-LCMD"} supported).}
 
 \item{oobe_threshold}{Positive numeric scalar (default \code{0.5}, i.e.
-out-of-bag \eqn{R^2 > 0.75}). Features with RF NRMSE strictly below this
-threshold use RF; others use LCMD.}
+out-of-bag \eqn{R^2 > 0.75} when \code{oob_metric = "nrmse"}). Features
+whose RF out-of-bag error is strictly below this threshold use RF; others
+use LCMD. The threshold is on the scale of \code{oob_metric}.}
 
 \item{control_RF}{A named list of control arguments forwarded to
 \code{\link{run_rf_imputation}} (and \code{missForest::missForest()}),
 including internal \code{n_cores} (default \code{1L}).}
 
 \item{control_LCMD}{A named list of control arguments forwarded to
-\code{\link{run_lcmd_imputation}}, supporting \code{method.MNAR}
-(\code{"QRILC"}, \code{"MinProb"}, or \code{"MinDet"}),
+\code{\link{run_lcmd_imputation}}, supporting \code{mode}
+(\code{"column-wise"}, the default, or \code{"overall"}),
+\code{method.MNAR} (\code{"QRILC"}, \code{"MinProb"}, or \code{"MinDet"}),
 \code{log_transform} (\code{"auto"}, \code{"always"}, or \code{"never"}),
 \code{tune.sigma}, and \code{q}.}
+
+\item{oob_metric}{Out-of-bag error measure compared with
+\code{oobe_threshold}. \code{"nrmse"} (default) uses the scale-invariant
+per-feature NRMSE. \code{"mse"} uses the raw per-feature mean squared
+error returned by \code{missForest}, which is in the squared units of each
+feature; this is the measure used in version 1.3.1 and earlier.}
 }
 \value{
 A named list with the following components:
@@ -49,17 +58,16 @@ A named list with the following components:
 \item{hybrid_rf_lcmd}{The fully imputed data frame combining RF and LCMD decisions (all rows retained; QC rows returned unchanged).}
 \item{rf}{The RF-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
 \item{lcmd}{The LCMD-imputed data frame in full row and column structure (non-QC rows imputed; QC rows returned unchanged).}
-\item{oob}{A named numeric vector of scale-invariant per-feature out-of-bag NRMSE values from RF.}
+\item{oob}{A named numeric vector of per-feature out-of-bag errors from RF, on the scale chosen by \code{oob_metric} (NRMSE by default).}
 }
 }
 \description{
 Performs hybrid imputation on selected target columns of a data frame by
-combining Random Forest (RF) imputation via \code{\link{run_rf_imputation}}
-(\code{missForest}) and feature-wise left-censored missing data (LCMD)
-imputation via \code{\link{run_lcmd_imputation}}. Only non-QC rows are
-imputed. QC rows are excluded from model fitting, OOB error estimation, and
-imputation, and are returned unchanged. Non-target columns are also returned
-unchanged.
+combining Random Forest (RF) imputation via \code{\link[=run_rf_imputation]{run_rf_imputation()}}
+(\code{missForest}) and feature-wise left-censored missing data (LCMD) imputation
+via \code{\link[=run_lcmd_imputation]{run_lcmd_imputation()}}. Only non-QC rows are imputed. QC rows are
+excluded from model fitting, OOB error estimation, and imputation, and are
+returned unchanged. Non-target columns are also returned unchanged.
 }
 \details{
 For each target column, the final imputed values are selected according to
@@ -77,6 +85,25 @@ method choices, perform sensitivity analyses, compare alternative imputation
 strategies, or generate new hybrid imputed data frames using different OOBE
 thresholds without rerunning the imputation procedures.
 }
+\section{Reproducing results from version 1.3.1 or earlier}{
+
+Version 1.4.0 changed three defaults: features are routed on NRMSE instead
+of raw MSE, \code{oobe_threshold} went from \code{0.1} to \code{0.5}, and
+LCMD imputation is done feature by feature instead of on the whole table.
+To obtain the same values as version 1.3.1 or earlier, use the same random
+seed and set
+\preformatted{
+hybrid_imputation(
+  df, target_cols,
+  oob_metric     = "mse",
+  oobe_threshold = 0.1,   # the previous default; use your own value if you set one
+  control_LCMD   = list(mode = "overall")
+)
+}
+Any \code{control_RF} and \code{control_LCMD} entries used originally must
+be passed again.
+}
+
 \seealso{
 \code{\link{run_rf_imputation}}, \code{\link{run_lcmd_imputation}}
 }

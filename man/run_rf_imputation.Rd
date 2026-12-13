@@ -29,7 +29,7 @@ Accepted entries include (see \code{missForest::missForest} for details):
 }}
 }
 \value{
-A list with two components:
+A list with three components:
 \describe{
 \item{imputed}{A data frame of the same shape as the input subset, with imputed values.}
 \item{oob}{A named numeric vector of scale-invariant per-feature out-of-bag
@@ -38,6 +38,10 @@ derived from \code{missForest}'s per-variable OOB MSE when
 \code{variablewise = TRUE}. Values of \code{0} indicate zero OOB error
 (or no missing values in that feature); \code{NA} indicates the OOB error
 could not be computed (e.g., zero-variance observed column).}
+\item{oob_mse}{A named numeric vector of the raw per-feature out-of-bag
+errors as returned by \code{missForest} (the mean squared error for
+numeric features when \code{variablewise = TRUE}). This is the value
+that \code{oob} held in version 1.3.1 and earlier.}
 }
 }
 \description{

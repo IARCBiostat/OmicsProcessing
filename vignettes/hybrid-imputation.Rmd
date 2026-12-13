@@ -94,6 +94,40 @@ whether to keep the RF estimate or switch that feature to LCMD, and returns:
 
 See the full reference: [`hybrid_imputation()`](../reference/hybrid_imputation.html).
 
+### Reproducing results from version 1.3.1 or earlier
+
+Version 1.4.0 changed three defaults of `hybrid_imputation()`, so the same
+data and seed give different values than before unless you set them back:
+
+| | Version 1.3.1 and earlier | Version 1.4.0 (default) | To reproduce earlier results |
+|---|---|---|---|
+| Error used for routing | raw out-of-bag MSE | NRMSE | `oob_metric = "mse"` |
+| Threshold default | `0.1` | `0.5` | `oobe_threshold = 0.1`, or the value you used |
+| LCMD imputation | whole table via `imputeLCMD::impute.MAR.MNAR()` | feature by feature | `control_LCMD = list(mode = "overall")` |
+
+With the same random seed, the call below returns the same values as version
+1.3.1. Pass any `control_RF` and `control_LCMD` entries you used originally.
+
+```{r reproduce-1-3-1, eval = FALSE}
+set.seed(42) # the seed used in the original analysis
+
+imputed_as_before <- hybrid_imputation(
+  log_transformed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", log_transformed_df$sample_type),
+  oob_metric = "mse",
+  oobe_threshold = 0.1,
+  control_RF = list(verbose = FALSE),
+  control_LCMD = list(mode = "overall")
+)
+```
+
+Both settings remain valid choices, not only a way to match old output. Note
+that with `oob_metric = "mse"` the threshold is in the squared units of each
+feature, so it is not comparable across features on different scales, and that
+`mode = "overall"` works on the original scale and can return negative values
+for raw-scale intensities.
+
 ### Handling QC samples with `is_qc`
 
 Rows flagged as `TRUE` by `is_qc` are excluded from the hybrid imputation

@@ -40,8 +40,8 @@ QRILC would draw non-positive values), \code{"always"}, or \code{"never"}.}
 
 \item{rf_n_cores}{Positive integer number of CPU cores for
 \code{imputation_method = "RF"} (default \code{1L}, sequential execution via
-\code{\link{run_rf_imputation}}). Values \code{> 1L} enable variable-level
-parallelization with guaranteed \code{on.exit()} cluster cleanup.}
+\code{\link[=run_rf_imputation]{run_rf_imputation()}}). Values \verb{> 1L} enable variable-level parallelization
+with guaranteed \code{on.exit()} cluster cleanup.}
 }
 \value{
 A data frame (\code{df}) with imputed values.

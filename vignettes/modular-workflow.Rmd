@@ -133,6 +133,13 @@ LCMD otherwise. QC rows are excluded from model fitting via `is_qc`. See
 [Hybrid imputation](hybrid-imputation.html) for QC imputation strategies
 and engine control options.
 
+> **Behaviour change in version 1.4.0.** Routing now uses NRMSE with a default
+> threshold of `0.5` (previously raw MSE with `0.1`), and LCMD is applied
+> feature by feature. To reproduce results from version 1.3.1 or earlier, pass
+> `oob_metric = "mse"`, `oobe_threshold = 0.1` and
+> `control_LCMD = list(mode = "overall")`; see
+> [Hybrid imputation](hybrid-imputation.html#reproducing-results-from-version-1.3.1-or-earlier).
+
 ```{r step4-imputation}
 set.seed(42)
 
