@@ -26,7 +26,9 @@ are not imputed or used for method selection. If \code{NULL}, target columns are
 resolved automatically using \code{resolve_target_cols()}.}
 
 \item{is_qc}{A logical vector (length \code{nrow(df)}, no \code{NA}s) indicating which
-rows are QC samples. Defaults to all \code{FALSE}.}
+rows are QC samples. Defaults to all \code{FALSE}. A numeric indicator is also
+accepted and converted with \code{as.logical()}, so \code{0} means non-QC and any
+other number means QC.}
 
 \item{method}{Imputation strategy to use (currently only \code{"RF-LCMD"} supported).}
 

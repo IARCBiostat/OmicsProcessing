@@ -8,7 +8,11 @@ test_that("hybrid_imputation validates is_qc and oobe_threshold and defaults oob
     "is_qc"
   )
   expect_error(
-    hybrid_imputation(df, c("a", "b"), is_qc = c(0, 1, 0, 0, 0)),
+    hybrid_imputation(df, c("a", "b"), is_qc = c("no", "yes", "no", "no", "no")),
+    "is_qc"
+  )
+  expect_error(
+    hybrid_imputation(df, c("a", "b"), is_qc = c(0, NA, 0, 0, 0)),
     "is_qc"
   )
   expect_error(
@@ -147,4 +151,30 @@ test_that("hybrid_imputation forwards control_LCMD mode = 'overall'", {
   invisible(suppressMessages(run_rf_imputation(df, colnames(df), ctrl)))
   expected_lcmd <- run_lcmd_imputation(df, colnames(df), list(mode = "overall"))
   expect_equal(unname(as.matrix(res$lcmd)), unname(as.matrix(expected_lcmd)))
+})
+
+test_that("hybrid_imputation accepts a numeric 0/1 is_qc like a logical one", {
+  set.seed(42)
+  n <- 40
+  df <- data.frame(
+    f1 = rnorm(n, 10, 2),
+    f2 = rnorm(n, 5, 1),
+    f3 = rnorm(n, 20, 3)
+  )
+  df$f1[1:4] <- NA_real_
+  df$f2[6:8] <- NA_real_
+  qc_logical <- rep(c(FALSE, TRUE), c(32, 8))
+  ctrl <- list(ntree = 20, maxiter = 2, verbose = FALSE)
+
+  set.seed(3)
+  res_logical <- suppressMessages(hybrid_imputation(df, colnames(df), is_qc = qc_logical, control_RF = ctrl))
+  set.seed(3)
+  res_numeric <- suppressMessages(hybrid_imputation(df, colnames(df), is_qc = as.numeric(qc_logical), control_RF = ctrl))
+  set.seed(3)
+  res_integer <- suppressMessages(hybrid_imputation(df, colnames(df), is_qc = as.integer(qc_logical), control_RF = ctrl))
+
+  expect_identical(res_numeric, res_logical)
+  expect_identical(res_integer, res_logical)
+  # QC rows are returned unchanged
+  expect_identical(res_numeric$hybrid_rf_lcmd[qc_logical, ], df[qc_logical, ])
 })

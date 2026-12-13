@@ -30,7 +30,9 @@
 #'   are not imputed or used for method selection. If `NULL`, target columns are
 #'   resolved automatically using `resolve_target_cols()`.
 #' @param is_qc A logical vector (length `nrow(df)`, no `NA`s) indicating which
-#'   rows are QC samples. Defaults to all `FALSE`.
+#'   rows are QC samples. Defaults to all `FALSE`. A numeric indicator is also
+#'   accepted and converted with `as.logical()`, so `0` means non-QC and any
+#'   other number means QC.
 #' @param method Imputation strategy to use (currently only \code{"RF-LCMD"} supported).
 #' @param oobe_threshold Positive numeric scalar (default \code{0.5}, i.e.
 #'   out-of-bag \eqn{R^2 > 0.75} when \code{oob_metric = "nrmse"}). Features
@@ -93,8 +95,12 @@ hybrid_imputation <- function(df,
     if (is.null(is_qc)) {
         is_qc <- rep(FALSE, nrow(df))
     }
+    # Version 1.3.1 accepted numeric indicators (non-zero = QC); keep doing so
+    if (is.numeric(is_qc)) {
+        is_qc <- as.logical(is_qc)
+    }
     if (!is.logical(is_qc) || length(is_qc) != nrow(df) || anyNA(is_qc)) {
-        stop("`is_qc` must be a logical vector with length nrow(df) and no missing values.")
+        stop("`is_qc` must be a logical vector (or a numeric 0/1 indicator) with length nrow(df) and no missing values.")
     }
     if (!is.numeric(oobe_threshold) || length(oobe_threshold) != 1L ||
         is.na(oobe_threshold) || !is.finite(oobe_threshold) || oobe_threshold <= 0) {

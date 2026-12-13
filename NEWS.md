@@ -26,6 +26,9 @@
 * To reproduce `hybrid_imputation()` results from version 1.3.1 or earlier,
   use the same seed with `oob_metric = "mse"`, `oobe_threshold = 0.1` and
   `control_LCMD = list(mode = "overall")`.
+* `hybrid_imputation()` now stops with a clear message when `is_qc` contains
+  `NA` or is not logical or numeric. A numeric 0/1 indicator is still
+  accepted, as in earlier versions.
 * `run_rf_imputation()`: `oob` is now NRMSE; the raw MSE is returned as
   `oob_mse`. `n_cores` defaults to `1` (previously all detected cores), so
   parallel execution needs both `parallelize` and `n_cores`. Setting
