@@ -16,13 +16,45 @@
 * `outlier_pca_lof()` now stops with a clear error when `df` is not a data
   frame (for example a matrix) or has non-numeric columns. Matrix input was
   never documented but happened to work in earlier versions.
+* `hybrid_imputation()` now routes features on a scale-invariant out-of-bag
+  NRMSE instead of the raw MSE, and the default `oobe_threshold` changed from
+  `0.1` to `0.5`. The returned `oob` holds NRMSE values.
+* `run_lcmd_imputation()`, and so `hybrid_imputation()`, now imputes each
+  feature on its own (`mode = "column-wise"`), on the log scale for strictly
+  positive right-skewed features. Previously the whole table was passed to
+  `imputeLCMD::impute.MAR.MNAR()`.
+* To reproduce `hybrid_imputation()` results from version 1.3.1 or earlier,
+  use the same seed with `oob_metric = "mse"`, `oobe_threshold = 0.1` and
+  `control_LCMD = list(mode = "overall")`.
+* `hybrid_imputation()` now stops with a clear message when `is_qc` contains
+  `NA` or is not logical or numeric. A numeric 0/1 indicator is still
+  accepted, as in earlier versions.
+* `run_rf_imputation()`: `oob` is now NRMSE; the raw MSE is returned as
+  `oob_mse`. `n_cores` defaults to `1` (previously all detected cores), so
+  parallel execution needs both `parallelize` and `n_cores`. Setting
+  `parallelize` alone runs sequentially and gives a warning.
+* `impute_data("KNN")` now uses a standardised, distance-weighted KNN written
+  in this package instead of `impute::impute.knn()`.
+* `impute_data("LCMD")` now imputes each feature on its own and treats every
+  missing value as left-censored; it no longer separates missing-at-random
+  values.
+* `impute_data("RF")` now runs sequentially by default (new argument
+  `rf_n_cores`); it previously started 7 workers.
 
 ## New features
 
 * `remove_outliers()` gains `impute_method = "median"` for log-transformed,
   Olink NPX, negative-valued or missing-at-random data.
+* `hybrid_imputation()` gains `oob_metric` (`"nrmse"` or `"mse"`).
+* `control_LCMD` gains `mode` (`"column-wise"` or `"overall"`),
+  `log_transform`, `tune.sigma` and `q`. Entries that have no effect in
+  column-wise mode now give a warning.
+* `impute_data()` gains `knn_k`, `lcmd_log_transform` and `rf_n_cores`.
 
 ## Bug fixes
+
+* `impute_data("PPCA")` no longer fails.
+* Random-forest workers are released even when imputation fails.
 
 * `outlier_pca_lof()` no longer fails on 5 to 30 samples; fewer than 5
   samples are skipped with a warning.
