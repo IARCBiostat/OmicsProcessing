@@ -23,3 +23,9 @@ If conditions are not met for the specified transformation method, the original 
 This function applies various data transformations to a numeric data frame based on a specified transformation method.
 Supported methods include "InvRank", "Log10", "Log10Capped", and "Log10ExclExtremes".
 }
+\details{
+The log-based methods (\code{"Log10"}, \code{"Log10Capped"} and
+\code{"Log10ExclExtremes"}) need strictly positive data. If any value is
+zero or negative, the transformation is skipped for the whole data frame:
+the data is returned unchanged and a warning names the affected features.
+}

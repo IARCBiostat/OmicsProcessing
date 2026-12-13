@@ -9,13 +9,13 @@ exclude_samples(df, missing_pct_sample = NULL)
 \arguments{
 \item{df}{A data frame of feature data only (samples in rows with sample IDs as rownames, features in columns).}
 
-\item{missing_pct_sample}{Numeric threshold in \code{[0, 1]} for sample missingness exclusion (e.g., \code{0.2} for 20\%).}
+\item{missing_pct_sample}{Numeric threshold in \verb{[0, 1]} for sample missingness exclusion (e.g., \code{0.2} for 20\%).}
 }
 \value{
 A list containing:
 \describe{
-  \item{df}{The filtered data frame with excluded samples removed (preserving rownames).}
-  \item{id_samples_exclude}{A character vector of the rownames of samples that were excluded.}
+\item{df}{The filtered data frame with excluded samples removed (preserving rownames).}
+\item{id_samples_exclude}{A character vector of the rownames of samples that were excluded.}
 }
 }
 \description{

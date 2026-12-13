@@ -70,15 +70,17 @@ process_data(
 
 \item{col_LOD}{A string specifying the column name in \code{data_meta_features} that contains the limit of detection (LOD) values, required if \code{imputation_method} is \code{"LOD"}.}
 
-\item{knn_k}{Positive integer number of nearest neighboring features forwarded to \code{\link{impute_data}} when \code{imputation_method = "KNN"}. Default is \code{10L}.}
+\item{knn_k}{Positive integer number of nearest neighboring features forwarded to \code{\link[=impute_data]{impute_data()}} when \code{imputation_method = "KNN"}. Default is \code{10L}.}
 
-\item{lcmd_log_transform}{Character string (\code{"auto"}, \code{"always"}, or \code{"never"}) forwarded to \code{\link{impute_data}} when \code{imputation_method = "LCMD"}. Default is \code{"auto"}.}
+\item{lcmd_log_transform}{Character string (\code{"auto"}, \code{"always"}, or \code{"never"}) forwarded to \code{\link[=impute_data]{impute_data()}} when \code{imputation_method = "LCMD"}. Default is \code{"auto"}.}
 
-\item{rf_n_cores}{Positive integer number of CPU cores forwarded to \code{\link{impute_data}} when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).}
+\item{rf_n_cores}{Positive integer number of CPU cores forwarded to \code{\link[=impute_data]{impute_data()}} when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).}
 
 \item{transformation}{A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.}
 
-\item{transformation_method}{A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.}
+\item{transformation_method}{A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.
+The log-based methods are skipped, with a warning, if any value is zero or
+negative; the data then continues through the pipeline untransformed.}
 
 \item{outlier}{A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.
 Detection is done by \code{\link[=outlier_pca_lof]{outlier_pca_lof()}}, which from version 1.4.0 scales
@@ -86,7 +88,7 @@ features to unit variance before PCA. The excluded samples can therefore
 differ from those excluded by version 1.3.1 or earlier; see the
 "Behaviour change" section of \code{\link[=outlier_pca_lof]{outlier_pca_lof()}}.}
 
-\item{scale_pca}{Logical; forwarded to \code{\link{outlier_pca_lof}} when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.}
+\item{scale_pca}{Logical; forwarded to \code{\link[=outlier_pca_lof]{outlier_pca_lof()}} when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.}
 
 \item{outlier_before_transformation}{Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).}
 

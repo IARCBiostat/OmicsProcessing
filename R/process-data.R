@@ -25,13 +25,15 @@
 #' @param rf_n_cores Positive integer number of CPU cores forwarded to [impute_data()] when \code{imputation_method = "RF"}. Default is \code{1L} (sequential execution).
 #' @param transformation A logical flag indicating whether transformation should be performed. Default is \code{FALSE}.
 #' @param transformation_method A string specifying the method to use for transformation. Options include \code{"InvRank"}, \code{"Log10"}, \code{"Log10Capped"}, and \code{"Log10ExclExtremes"}.
+#'   The log-based methods are skipped, with a warning, if any value is zero or
+#'   negative; the data then continues through the pipeline untransformed.
 #' @param outlier A logical flag indicating whether outlier exclusion should be performed across features and samples. Default is \code{FALSE}.
-#' @param scale_pca Logical; forwarded to [outlier_pca_lof()] when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.
-#' @param outlier_before_transformation Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).
 #'   Detection is done by [outlier_pca_lof()], which from version 1.4.0 scales
 #'   features to unit variance before PCA. The excluded samples can therefore
 #'   differ from those excluded by version 1.3.1 or earlier; see the
 #'   "Behaviour change" section of [outlier_pca_lof()].
+#' @param scale_pca Logical; forwarded to [outlier_pca_lof()] when \code{outlier = TRUE}. Defaults to \code{TRUE} so features are scaled to unit variance before PCA. Set to \code{FALSE} for unscaled covariance PCA.
+#' @param outlier_before_transformation Logical; if \code{TRUE} and both \code{outlier = TRUE} and \code{transformation = TRUE}, PCA + LOF outlier exclusion runs \emph{before} \code{transform_data()} so rank-based transformations such as \code{"InvRank"} do not compress extreme spikes before detection. Default is \code{FALSE} (runs after transformation).
 #' @param plate_correction Logical; if \code{TRUE}, performs linear mixed-model
 #'   plate/batch correction via [normalization_residualMixedModels()]. For each
 #'   feature \code{Y}, fits \code{Y ~ fixed_to_keep + fixed_to_remove + (1 | random)}
@@ -871,6 +873,26 @@ impute_data <- function(
   return(df)
 }
 
+#' Warn that a log transformation was skipped because of non-positive values
+#'
+#' @noRd
+warn_transformation_skipped <- function(df, transformation_method) {
+  df <- as.data.frame(df)
+  bad <- names(df)[vapply(df, function(x) is.numeric(x) && any(x <= 0, na.rm = TRUE), logical(1))]
+  preview <- if (length(bad) > 5L) {
+    paste0(paste(bad[1:5], collapse = ", "), ", ...")
+  } else {
+    paste(bad, collapse = ", ")
+  }
+  warning(
+    transformation_method, " transformation was requested but skipped: non-positive values (<= 0) ",
+    "found in ", length(bad), " feature(s): ", preview,
+    ". The data is returned untransformed.",
+    call. = FALSE
+  )
+  invisible(NULL)
+}
+
 #' Apply Data Transformation to Data Frame
 #'
 #' @description This function applies various data transformations to a numeric data frame based on a specified transformation method.
@@ -885,6 +907,12 @@ impute_data <- function(
 #' \item{transformation_method}{Character label of the applied transformation method, or \code{"FALSE"} if skipped.}
 #' \item{centre_scale}{Character label (\code{"TRUE"} or \code{"FALSE"}) indicating whether the transformation centered and scaled the data.}
 #' If conditions are not met for the specified transformation method, the original data frame will be returned in the list.
+#'
+#' @details
+#' The log-based methods (\code{"Log10"}, \code{"Log10Capped"} and
+#' \code{"Log10ExclExtremes"}) need strictly positive data. If any value is
+#' zero or negative, the transformation is skipped for the whole data frame:
+#' the data is returned unchanged and a warning names the affected features.
 #' @export
 transform_data <- function(
     df,
@@ -909,7 +937,7 @@ transform_data <- function(
   ## Log10 ====
   else if (transformation_method == "Log10") {
     if (any(df <= 0, na.rm = TRUE)) {
-      cat("* log10 not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      warn_transformation_skipped(df, "Log10")
       return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10 \n")
@@ -921,7 +949,7 @@ transform_data <- function(
   ## Log10Capped ====
   else if (transformation_method == "Log10Capped") {
     if (any(df <= 0, na.rm = TRUE)) {
-      cat("* Log10Capped not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      warn_transformation_skipped(df, "Log10Capped")
       return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10Capped \n")
@@ -937,7 +965,7 @@ transform_data <- function(
   ## Log10ExclExtremes ====
   else if (transformation_method == "Log10ExclExtremes") {
     if (any(df <= 0, na.rm = TRUE)) {
-      cat("* Log10ExclExtremes not possible as non-positive (<= 0) values are present. Transformation will be skipped.\n")
+      warn_transformation_skipped(df, "Log10ExclExtremes")
       return(list(df = df, transformation_method = "FALSE", centre_scale = "FALSE"))
     } else {
       cat("## Transformation using Log10ExclExtremes \n")

@@ -2,6 +2,10 @@
 
 ## Behaviour change
 
+* `transform_data()` and `process_data()` now skip the log-based
+  transformations when any value is zero, not only when values are negative,
+  and give a warning naming the affected features. Previously the skip was
+  reported only on the console, and a zero produced `NaN` for that feature.
 * `outlier_pca_lof()` and `remove_outliers()` now scale features to unit
   variance before PCA by default (new argument `scale_pca = TRUE`).
   Previously PCA ran on centred but unscaled data, so the same dataset can

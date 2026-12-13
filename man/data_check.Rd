@@ -31,15 +31,15 @@ data_check(
 feature IDs (optional, only checked if provided).}
 
 \item{exclusion_extreme_feature}{Logical; if \code{TRUE}, \code{missing_pct_feature}
-must be provided as a numeric threshold in \code{[0, 1]}.}
+must be provided as a numeric threshold in \verb{[0, 1]}.}
 
 \item{exclusion_extreme_sample}{Logical; if \code{TRUE}, \code{missing_pct_sample}
-must be provided as a numeric threshold in \code{[0, 1]}.}
+must be provided as a numeric threshold in \verb{[0, 1]}.}
 
-\item{missing_pct_feature}{Numeric value in \code{[0, 1]} indicating the acceptable proportion of missing data for features
+\item{missing_pct_feature}{Numeric value in \verb{[0, 1]} indicating the acceptable proportion of missing data for features
 (required if \code{exclusion_extreme_feature} is \code{TRUE}).}
 
-\item{missing_pct_sample}{Numeric value in \code{[0, 1]} indicating the acceptable proportion of missing data for samples
+\item{missing_pct_sample}{Numeric value in \verb{[0, 1]} indicating the acceptable proportion of missing data for samples
 (required if \code{exclusion_extreme_sample} is \code{TRUE}).}
 }
 \value{

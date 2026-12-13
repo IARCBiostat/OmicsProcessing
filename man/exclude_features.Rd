@@ -9,13 +9,13 @@ exclude_features(df, missing_pct_feature = NULL)
 \arguments{
 \item{df}{A data frame of feature data only (samples in rows, features in columns).}
 
-\item{missing_pct_feature}{Numeric threshold in \code{[0, 1]} for feature missingness exclusion (e.g., \code{0.2} for 20\%).}
+\item{missing_pct_feature}{Numeric threshold in \verb{[0, 1]} for feature missingness exclusion (e.g., \code{0.2} for 20\%).}
 }
 \value{
 A list containing:
 \describe{
-  \item{df}{The filtered data frame with excluded features removed.}
-  \item{id_features_exclude}{A character vector of the names of features that were excluded.}
+\item{df}{The filtered data frame with excluded features removed.}
+\item{id_features_exclude}{A character vector of the names of features that were excluded.}
 }
 }
 \description{

@@ -87,10 +87,44 @@ test_that("transform_data returns consistent character labels and skips Log10 on
   expect_identical(res_log$centre_scale, "TRUE")
 
   for (m in c("Log10", "Log10Capped", "Log10ExclExtremes")) {
-    res_skip <- transform_data(df_zero, m)
+    expect_warning(
+      res_skip <- transform_data(df_zero, m),
+      paste0(m, " transformation was requested but skipped: non-positive values \\(<= 0\\) found in 1 feature\\(s\\): f1\\.")
+    )
     expect_identical(res_skip$transformation_method, "FALSE")
     expect_identical(res_skip$centre_scale, "FALSE")
     expect_false(any(is.nan(res_skip$df$f1)))
     expect_equal(res_skip$df, df_zero)
   }
+})
+
+test_that("process_data warns when a log transformation is skipped", {
+  df <- data.frame(
+    sample_id = paste0("s", 1:6),
+    f1 = c(0, 2, 3, 4, 5, 6),
+    f2 = c(10, 20, 30, 40, 50, 60)
+  )
+  expect_warning(
+    res <- process_data(
+      data = df,
+      col_samples = "sample_id",
+      transformation = TRUE,
+      transformation_method = "Log10"
+    ),
+    "Log10 transformation was requested but skipped"
+  )
+  # Data continues through the pipeline untransformed
+  expect_equal(res$df_features$f1, df$f1)
+  expect_equal(res$df_features$f2, df$f2)
+
+  # Strictly positive data transforms without a warning
+  df$f1[1] <- 1
+  expect_no_warning(
+    process_data(
+      data = df,
+      col_samples = "sample_id",
+      transformation = TRUE,
+      transformation_method = "Log10"
+    )
+  )
 })
