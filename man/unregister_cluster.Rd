@@ -15,5 +15,6 @@ Invisibly returns \code{NULL}.
 \description{
 Stops a previously registered parallel cluster (if provided) and resets the
 \pkg{foreach} backend to sequential execution via
-\code{foreach::registerDoSEQ()}.
+\code{foreach::registerDoSEQ()}. If the cluster cannot be stopped, a warning
+is issued and the backend is still reset.
 }
