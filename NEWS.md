@@ -2,6 +2,21 @@
 
 ## Behaviour change
 
+* `calculate_ICC()` and `calculate_ICC_parallel()` now give one warning
+  listing the features whose ICC is `NA`, grouped by reason. Previously
+  `calculate_ICC()` printed a console line per failed feature. ICC values are
+  unchanged.
+* `calculate_ICC()` and `calculate_ICC_parallel()` now stop when
+  `id_samples` and `id_qc` share a column, list a column twice, or refer to a
+  column that is not in the data. Previously a shared column was counted both
+  as a sample and as a QC.
+* `normalization_residualMixedModels()`, and so
+  `process_data(plate_correction = TRUE)`, now returns samples in the order of
+  the input data. Previously they were returned sorted by sample ID. Values
+  are unchanged; sort by sample ID to get the earlier order.
+* `normalization_residualMixedModels()` now stops when `listRandom` is empty,
+  or when `HeteroSked` is not one of `listRandom`; the latter previously
+  returned all `NA`.
 * `transform_data()` and `process_data()` now skip the log-based
   transformations when any value is zero, not only when values are negative,
   and give a warning naming the affected features. Previously the skip was
@@ -64,15 +79,25 @@
   `log_transform`, `tune.sigma` and `q`. Entries that have no effect in
   column-wise mode now give a warning.
 * `impute_data()` gains `knn_k`, `lcmd_log_transform` and `rf_n_cores`.
+* `calculate_ICC()` and `calculate_ICC_parallel()` gain `log_transform`
+  (`"none"`, `"log1p"` or `"log2"`) and `batch`, which adjusts for batch as a
+  fixed effect. `batch` must be given in the order `c(id_samples, id_qc)`; see
+  the new "Feature reliability with the ICC" vignette.
+* `normalization_residualMixedModels()` accepts a `data_meta_features$Name`
+  that lists only some features, and normalises those.
 
 ## Bug fixes
 
 * `impute_data("PPCA")` no longer fails.
 * Random-forest workers are released even when imputation fails.
-
 * `outlier_pca_lof()` no longer fails on 5 to 30 samples; fewer than 5
   samples are skipped with a warning.
 * `outlier_pca_lof()` now respects `verbose = FALSE`.
+* `calculate_ICC_parallel()` now runs. It previously failed because `%dopar%`
+  was not imported and an invalid `foreach` argument was used. One feature
+  that cannot be fitted no longer stops the whole run.
+* `normalization_residualMixedModels()` no longer returns all `NA` for a
+  feature with missing values when there are no fixed effects to keep.
 
 # OmicsProcessing 1.3.1
 

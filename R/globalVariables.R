@@ -1,6 +1,5 @@
 # R/globalVariables.R
 utils::globalVariables(c(
- "%dopar%",
  ".",
  ".data",
  "IdentifierPipeline",
