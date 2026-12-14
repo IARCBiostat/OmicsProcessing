@@ -44,13 +44,21 @@ imputed_df <- hybrid_imputation(
   target_cols = "@",
   is_qc = grepl("^sQC", log_df$sample_type),
   method = "RF-LCMD",
-  oobe_threshold = 0.1,
+  oobe_threshold = 0.5,
   control_RF = list(verbose = FALSE)
 )$hybrid_rf_lcmd
 #> Running missForest::missForest in sequential mode (parallelize = 'no').
 ```
 
-## Batch correction using Systematical Error Removal using Random Forest (SERRF)
+## Batch correction using Systematic Error Removal using Random Forest (SERRF)
+
+Because `imputed_df` is on the
+[`log1p()`](https://rdrr.io/r/base/Log.html) scale, we pass
+`scale_mode = "additive"` (use the default
+`scale_mode = "multiplicative"` for strictly positive raw peak
+intensities). We also pass `exclude_rt_window = 0.05` so co-eluting
+isotopes/adducts of the same compound are excluded from each feature’s
+SERRF predictor set:
 
 ``` r
 
@@ -58,8 +66,15 @@ out_serrf <- normalise_SERRF(
   imputed_df,
   target_cols = "@",
   is_qc = grepl("^sQC", imputed_df$sample_type),
-  strata_col = "batch"  # omit to treat all samples as one stratum
+  strata_col = "batch",  # omit to treat all samples as one stratum
+  scale_mode = "additive",
+  exclude_rt_window = 0.05
 )
+#> Warning: `normalise_SERRF()` received N = 209 total rows (< 500). SERRF was
+#> developed for large-scale cohorts (N >= 500; Fan et al., 2019, Anal. Chem.
+#> 91(5):3590-3596, https://doi.org/10.1021/acs.analchem.8b05592); on smaller
+#> cohorts RF models may overfit pooled QCs. Verify generalisation with held-out
+#> QC cvRSD.
 #> 1 out of 26 features normalised ( 4 %)
 #> 3 out of 26 features normalised ( 12 %)
 #> 5 out of 26 features normalised ( 19 %)
@@ -95,7 +110,60 @@ summary_df <- data.frame(
 )
 summary_df
 #>   median_qc_sd_before median_qc_sd_after pct_reduction
-#> 1              0.5892             0.0954          83.8
+#> 1              0.5892             0.0915          84.5
+```
+
+Because in-sample QC dispersion can be optimistic when Random Forests
+overfit pooled QCs on smaller cohorts, you can also evaluate
+out-of-sample generalisation using 5-fold 80%/20% held-out QC
+cross-validation
+([`evaluate_serrf_cvrsd()`](https://iarcbiostat.github.io/OmicsProcessing/reference/evaluate_serrf_cvrsd.md),
+or pass `return_diagnostics = TRUE` to
+[`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)):
+
+``` r
+
+cv_diag <- evaluate_serrf_cvrsd(
+  imputed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", imputed_df$sample_type),
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05,
+  n_folds = 5L
+)
+cv_diag$summary
+#>   median_raw_qc_rsd median_cv_qc_rsd median_raw_qc_sd median_cv_qc_sd
+#> 1        0.07251502       0.01523399        0.5891927       0.1206168
+#>   median_raw_d_ratio median_cv_d_ratio n_folds qc_train_frac scale_mode
+#> 1          0.6930311           0.21497       5           0.8   additive
+```
+
+This evaluation repeats the whole normalisation once per fold, so with
+the default five folds it takes about five times as long as
+[`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+itself.
+
+`return_diagnostics = TRUE` runs the same evaluation from inside
+[`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md).
+Two things change when you use it: the call takes about six times as
+long, and it returns a **list** instead of a data frame, so the
+normalised data is in `$df_normalised`:
+
+``` r
+
+res <- normalise_SERRF(
+  imputed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", imputed_df$sample_type),
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05,
+  return_diagnostics = TRUE
+)
+
+normalised_df <- res$df_normalised # the normalised data frame
+res$diagnostics$summary            # the same summary as cv_diag$summary
 ```
 
 [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
@@ -121,14 +189,66 @@ and supply a logical `is_qc` flag for each row. See the reference:
   capped to that number with a warning; lower it explicitly when testing
   on a small feature subset to avoid the warning.
 
+### Sample size, stratum power, and degenerate-ion recommendations
+
+- **Cohort and stratum size ([Fan et al.,
+  2019](https://doi.org/10.1021/acs.analchem.8b05592)):** SERRF was
+  designed for large-scale untargeted metabolomics studies (typically
+  $`N \ge 500`$ total injections with regular pooled QC injections).
+  Each stratum strictly requires at least 2 QC samples and 2 non-QC
+  study samples; in addition,
+  [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+  warns whenever any stratum has `< 8` QCs or `< 5` study samples
+  **and** whenever total `nrow(df) < 500` (as in the compact synthetic
+  `example_metabolomics` dataset above). On smaller cohorts, evaluate
+  generalisation with held-out QC cross-validation rather than in-sample
+  QC variability alone.
+- **Scale mode (`scale_mode`):** use `"multiplicative"` (default) for
+  strictly positive raw intensities and `"additive"` for
+  `log1p`/`log2`-transformed or signed features (multiplicative mode
+  warns if any feature contains values `<= 0`).
+- **Co-eluting degenerate-ion exclusion (`feature_group`,
+  `exclude_rt_window`):** on unclustered untargeted LC-MS peak tables, a
+  compound’s own $`^{13}\text{C}`$ isotopes, adducts, and fragments
+  co-elute and correlate strongly ($`r \ge 0.90`$) in both QC and
+  biological samples, which can leak biological variation into SERRF
+  drift predictions. Pass `feature_group` or `exclude_rt_window > 0`
+  (auto-parsed from `"mass@rt"` names or supplied via `feature_rt`) to
+  exclude co-eluting predictors. A named `feature_group` is matched to
+  the feature columns by name; if some features have no entry, they are
+  treated as ungrouped and a warning lists them, so check that the names
+  match your column names exactly.
+
 ### Tuning and tips
 
 - `num_screen_SERRF` (default `10`) controls how many correlated
   features are screened per target; increase cautiously if you have many
   features and stable QC coverage.
-- Inspect before/after QC variability or run-order plots with
-  [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md)
-  to verify that batch drift is reduced.
-- Keep batches balanced: very small batches or few QC points can lead to
-  unstable fits; consider merging sparse strata or adding QC if
-  possible.
+- `num_threads` defaults to `1L` to avoid oversubscribing shared
+  HPC/SLURM allocations; increase explicitly when running on dedicated
+  multi-core nodes.
+- **Seeds.** With a numeric `seed` (default `0`) the result is
+  repeatable, does not depend on column order, and leaves your session’s
+  random-number state as it was. With `seed = NULL` the function uses
+  and advances the session’s stream, so repeated calls differ; call
+  [`set.seed()`](https://rdrr.io/r/base/Random.html) first to repeat
+  one.
+
+> **Behaviour change in version 1.4.0.** Versions up to 1.3.1 called
+> `set.seed(seed)` and left the session in that state. A later unseeded
+> step in the same script can therefore give different numbers after
+> upgrading; give that step its own seed. For a given `seed`, the
+> normalised values also differ slightly from versions up to 1.3.1, by
+> about as much as choosing a different seed. - Inspect before/after QC
+> variability or run-order plots with
+> [`plot_omics_distributions()`](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md)
+> to verify that batch drift is reduced.
+
+## Reference
+
+- Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W.,
+  Kaddurah-Daouk, R., Irvin, M. R., Arnett, D. K., Barupal, D. K., &
+  Fiehn, O. (2019). Systematic Error Removal Using Random Forest for
+  Normalizing Large-Scale Untargeted Lipidomics Data. *Analytical
+  Chemistry*, 91(5), 3590–3596.
+  [doi:10.1021/acs.analchem.8b05592](https://doi.org/10.1021/acs.analchem.8b05592)

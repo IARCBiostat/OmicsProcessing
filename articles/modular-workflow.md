@@ -179,9 +179,15 @@ table(method_used = ifelse(imp_res$oob < 0.5, "RF", "LCMD"))
 
 Normalise technical run-order drift and batch/plate shifts using SERRF
 trained on pooled QC samples within each batch (`strata_col = "batch"`).
-See [SERRF
+Because Step 3 transformed intensities onto the
+[`log1p()`](https://rdrr.io/r/base/Log.html) scale, we use
+`scale_mode = "additive"` (use the default `"multiplicative"` on
+strictly positive raw intensities) and `exclude_rt_window = 0.05` to
+prevent co-eluting isotopes/adducts from leaking biological variance
+into drift predictions. See [SERRF
 normalisation](https://iarcbiostat.github.io/OmicsProcessing/articles/serrf-normalisation.md)
-for tuning guidance.
+for tuning and sample-size guidance ([Fan et al.,
+2019](https://doi.org/10.1021/acs.analchem.8b05592)).
 
 ``` r
 
@@ -189,8 +195,15 @@ df_normalised <- normalise_SERRF(
   df_imputed,
   target_cols = "@",
   is_qc = grepl("^sQC", df_imputed$sample_type),
-  strata_col = "batch"
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05
 )
+#> Warning: `normalise_SERRF()` received N = 207 total rows (< 500). SERRF was
+#> developed for large-scale cohorts (N >= 500; Fan et al., 2019, Anal. Chem.
+#> 91(5):3590-3596, https://doi.org/10.1021/acs.analchem.8b05592); on smaller
+#> cohorts RF models may overfit pooled QCs. Verify generalisation with held-out
+#> QC cvRSD.
 #> 1 out of 26 features normalised ( 4 %)
 #> 3 out of 26 features normalised ( 12 %)
 #> 5 out of 26 features normalised ( 19 %)

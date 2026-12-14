@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9004</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9005</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -254,15 +254,29 @@ imputation</a>.</p>
 </h2>
 <p>Normalise technical run-order drift and batch/plate shifts using
 SERRF trained on pooled QC samples within each batch
-(<code>strata_col = "batch"</code>). See <a href="serrf-normalisation.html">SERRF normalisation</a> for tuning
-guidance.</p>
+(<code>strata_col = "batch"</code>). Because Step 3 transformed
+intensities onto the <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p()</a></code> scale, we use
+<code>scale_mode = "additive"</code> (use the default
+<code>"multiplicative"</code> on strictly positive raw intensities) and
+<code>exclude_rt_window = 0.05</code> to prevent co-eluting
+isotopes/adducts from leaking biological variance into drift
+predictions. See <a href="serrf-normalisation.html">SERRF
+normalisation</a> for tuning and sample-size guidance (<a href="https://doi.org/10.1021/acs.analchem.8b05592" class="external-link">Fan et al.,
+2019</a>).</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">df_normalised</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
 <span>  <span class="va">df_imputed</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">df_imputed</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
-<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span></span>
+<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>,</span>
+<span>  scale_mode <span class="op">=</span> <span class="st">"additive"</span>,</span>
+<span>  exclude_rt_window <span class="op">=</span> <span class="fl">0.05</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `normalise_SERRF()` received N = 207 total rows (&lt; 500). SERRF was</span></span>
+<span><span class="co">#&gt; developed for large-scale cohorts (N &gt;= 500; Fan et al., 2019, Anal. Chem.</span></span>
+<span><span class="co">#&gt; 91(5):3590-3596, https://doi.org/10.1021/acs.analchem.8b05592); on smaller</span></span>
+<span><span class="co">#&gt; cohorts RF models may overfit pooled QCs. Verify generalisation with held-out</span></span>
+<span><span class="co">#&gt; QC cvRSD.</span></span>
 <span><span class="co">#&gt; 1 out of 26 features normalised ( 4 %)</span></span>
 <span><span class="co">#&gt; 3 out of 26 features normalised ( 12 %)</span></span>
 <span><span class="co">#&gt; 5 out of 26 features normalised ( 19 %)</span></span>

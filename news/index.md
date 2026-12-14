@@ -4,6 +4,27 @@
 
 ### Behaviour change
 
+- [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+  no longer changes the session’s random-number state when `seed` is a
+  number. Previously it called `set.seed(seed)` and left the session in
+  that state, so a later unseeded step in the same script can now give
+  different numbers. With `seed = NULL` it draws from and advances the
+  session’s stream.
+- [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+  now derives a separate seed for each feature and batch and sorts
+  predictors by name, so the result no longer depends on column order.
+  For a given `seed`, values differ slightly from version 1.3.1 and
+  earlier, by about as much as choosing a different seed.
+- [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+  now stops when a stratum has fewer than 2 QC samples or fewer than 2
+  study samples, and when `is_qc` or the strata column contains `NA`. It
+  warns when a stratum has fewer than 8 QC samples or 5 study samples,
+  when the data has fewer than 500 rows, and when the default
+  multiplicative mode receives values `<= 0`.
+- [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+  no longer replaces negative values in signed or log-centred features
+  with small positive numbers. Use `scale_mode = "additive"` for such
+  data.
 - [`calculate_ICC()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC.md)
   and
   [`calculate_ICC_parallel()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC_parallel.md)
@@ -121,6 +142,14 @@
 - [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md)
   accepts a `data_meta_features$Name` that lists only some features, and
   normalises those.
+- [`normalise_SERRF()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalise_SERRF.md)
+  gains `scale_mode` (`"multiplicative"` or `"additive"`), `num_threads`
+  (default `1`), `feature_group`, `feature_rt` and `exclude_rt_window`
+  to keep co-eluting features out of a feature’s predictors, and
+  `return_diagnostics`.
+- New
+  [`evaluate_serrf_cvrsd()`](https://iarcbiostat.github.io/OmicsProcessing/reference/evaluate_serrf_cvrsd.md)
+  evaluates SERRF on held-out QC samples.
 
 ### Bug fixes
 

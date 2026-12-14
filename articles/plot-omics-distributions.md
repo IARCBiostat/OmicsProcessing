@@ -230,6 +230,11 @@ df_normalised <- normalise_SERRF(
   is_qc = df_imputed$is_qc,
   strata_col = "batch"
 )
+#> Warning: `normalise_SERRF()` received N = 209 total rows (< 500). SERRF was
+#> developed for large-scale cohorts (N >= 500; Fan et al., 2019, Anal. Chem.
+#> 91(5):3590-3596, https://doi.org/10.1021/acs.analchem.8b05592); on smaller
+#> cohorts RF models may overfit pooled QCs. Verify generalisation with held-out
+#> QC cvRSD.
 #> 1 out of 26 features normalised ( 4 %)
 #> 3 out of 26 features normalised ( 12 %)
 #> 5 out of 26 features normalised ( 19 %)

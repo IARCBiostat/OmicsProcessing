@@ -18,6 +18,9 @@
   : Cluster features by retention time and summarise within clusters
 - [`data_check()`](https://iarcbiostat.github.io/OmicsProcessing/reference/data_check.md)
   : check required columns
+- [`evaluate_serrf_cvrsd()`](https://iarcbiostat.github.io/OmicsProcessing/reference/evaluate_serrf_cvrsd.md)
+  : Evaluate SERRF Normalisation with Held-Out QC Cross-Validation
+  (cvRSD & D-ratio)
 - [`example_metabolomics`](https://iarcbiostat.github.io/OmicsProcessing/reference/example_metabolomics.md)
   : Synthetic untargeted LC-MS metabolomics dataset (matched
   case-control)

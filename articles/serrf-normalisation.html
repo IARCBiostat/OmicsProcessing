@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9004</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9005</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -117,22 +117,35 @@ from <code>example_metabolomics</code> by applying
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">log_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
 <span>  method <span class="op">=</span> <span class="st">"RF-LCMD"</span>,</span>
-<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>  oobe_threshold <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  control_RF <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>verbose <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="op">)</span><span class="op">$</span><span class="va">hybrid_rf_lcmd</span></span>
 <span><span class="co">#&gt; Running missForest::missForest in sequential mode (parallelize = 'no').</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="batch-correction-using-systematical-error-removal-using-random-forest-serrf">Batch correction using Systematical Error Removal using Random
-Forest (SERRF)<a class="anchor" aria-label="anchor" href="#batch-correction-using-systematical-error-removal-using-random-forest-serrf"></a>
+<h2 id="batch-correction-using-systematic-error-removal-using-random-forest-serrf">Batch correction using Systematic Error Removal using Random Forest
+(SERRF)<a class="anchor" aria-label="anchor" href="#batch-correction-using-systematic-error-removal-using-random-forest-serrf"></a>
 </h2>
+<p>Because <code>imputed_df</code> is on the <code><a href="https://rdrr.io/r/base/Log.html" class="external-link">log1p()</a></code> scale,
+we pass <code>scale_mode = "additive"</code> (use the default
+<code>scale_mode = "multiplicative"</code> for strictly positive raw
+peak intensities). We also pass <code>exclude_rt_window = 0.05</code> so
+co-eluting isotopes/adducts of the same compound are excluded from each
+feature’s SERRF predictor set:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">out_serrf</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
 <span>  <span class="va">imputed_df</span>,</span>
 <span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
 <span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">imputed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
-<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>  <span class="co"># omit to treat all samples as one stratum</span></span>
+<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>,  <span class="co"># omit to treat all samples as one stratum</span></span>
+<span>  scale_mode <span class="op">=</span> <span class="st">"additive"</span>,</span>
+<span>  exclude_rt_window <span class="op">=</span> <span class="fl">0.05</span></span>
 <span><span class="op">)</span></span>
+<span><span class="co">#&gt; Warning: `normalise_SERRF()` received N = 209 total rows (&lt; 500). SERRF was</span></span>
+<span><span class="co">#&gt; developed for large-scale cohorts (N &gt;= 500; Fan et al., 2019, Anal. Chem.</span></span>
+<span><span class="co">#&gt; 91(5):3590-3596, https://doi.org/10.1021/acs.analchem.8b05592); on smaller</span></span>
+<span><span class="co">#&gt; cohorts RF models may overfit pooled QCs. Verify generalisation with held-out</span></span>
+<span><span class="co">#&gt; QC cvRSD.</span></span>
 <span><span class="co">#&gt; 1 out of 26 features normalised ( 4 %)</span></span>
 <span><span class="co">#&gt; 3 out of 26 features normalised ( 12 %)</span></span>
 <span><span class="co">#&gt; 5 out of 26 features normalised ( 19 %)</span></span>
@@ -164,7 +177,49 @@ normalisation:</p>
 <span><span class="op">)</span></span>
 <span><span class="va">summary_df</span></span>
 <span><span class="co">#&gt;   median_qc_sd_before median_qc_sd_after pct_reduction</span></span>
-<span><span class="co">#&gt; 1              0.5892             0.0954          83.8</span></span></code></pre></div>
+<span><span class="co">#&gt; 1              0.5892             0.0915          84.5</span></span></code></pre></div>
+<p>Because in-sample QC dispersion can be optimistic when Random Forests
+overfit pooled QCs on smaller cohorts, you can also evaluate
+out-of-sample generalisation using 5-fold 80%/20% held-out QC
+cross-validation (<code><a href="../reference/evaluate_serrf_cvrsd.html">evaluate_serrf_cvrsd()</a></code>, or pass
+<code>return_diagnostics = TRUE</code> to
+<code><a href="../reference/normalise_SERRF.html">normalise_SERRF()</a></code>):</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">cv_diag</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/evaluate_serrf_cvrsd.html">evaluate_serrf_cvrsd</a></span><span class="op">(</span></span>
+<span>  <span class="va">imputed_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">imputed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>,</span>
+<span>  scale_mode <span class="op">=</span> <span class="st">"additive"</span>,</span>
+<span>  exclude_rt_window <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  n_folds <span class="op">=</span> <span class="fl">5L</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">cv_diag</span><span class="op">$</span><span class="va">summary</span></span>
+<span><span class="co">#&gt;   median_raw_qc_rsd median_cv_qc_rsd median_raw_qc_sd median_cv_qc_sd</span></span>
+<span><span class="co">#&gt; 1        0.07251502       0.01523399        0.5891927       0.1206168</span></span>
+<span><span class="co">#&gt;   median_raw_d_ratio median_cv_d_ratio n_folds qc_train_frac scale_mode</span></span>
+<span><span class="co">#&gt; 1          0.6930311           0.21497       5           0.8   additive</span></span></code></pre></div>
+<p>This evaluation repeats the whole normalisation once per fold, so
+with the default five folds it takes about five times as long as
+<code><a href="../reference/normalise_SERRF.html">normalise_SERRF()</a></code> itself.</p>
+<p><code>return_diagnostics = TRUE</code> runs the same evaluation from
+inside <code><a href="../reference/normalise_SERRF.html">normalise_SERRF()</a></code>. Two things change when you use
+it: the call takes about six times as long, and it returns a
+<strong>list</strong> instead of a data frame, so the normalised data is
+in <code>$df_normalised</code>:</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/normalise_SERRF.html">normalise_SERRF</a></span><span class="op">(</span></span>
+<span>  <span class="va">imputed_df</span>,</span>
+<span>  target_cols <span class="op">=</span> <span class="st">"@"</span>,</span>
+<span>  is_qc <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/grep.html" class="external-link">grepl</a></span><span class="op">(</span><span class="st">"^sQC"</span>, <span class="va">imputed_df</span><span class="op">$</span><span class="va">sample_type</span><span class="op">)</span>,</span>
+<span>  strata_col <span class="op">=</span> <span class="st">"batch"</span>,</span>
+<span>  scale_mode <span class="op">=</span> <span class="st">"additive"</span>,</span>
+<span>  exclude_rt_window <span class="op">=</span> <span class="fl">0.05</span>,</span>
+<span>  return_diagnostics <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">normalised_df</span> <span class="op">&lt;-</span> <span class="va">res</span><span class="op">$</span><span class="va">df_normalised</span> <span class="co"># the normalised data frame</span></span>
+<span><span class="va">res</span><span class="op">$</span><span class="va">diagnostics</span><span class="op">$</span><span class="va">summary</span>            <span class="co"># the same summary as cv_diag$summary</span></span></code></pre></div>
 <p><code><a href="../reference/normalise_SERRF.html">normalise_SERRF()</a></code> models unwanted technical variation
 using QC samples within each batch/stratum and applies SERRF
 normalisation to the specified feature columns. Use
@@ -194,6 +249,47 @@ avoid the warning.</li>
 </ul>
 </div>
 <div class="section level3">
+<h3 id="sample-size-stratum-power-and-degenerate-ion-recommendations">Sample size, stratum power, and degenerate-ion recommendations<a class="anchor" aria-label="anchor" href="#sample-size-stratum-power-and-degenerate-ion-recommendations"></a>
+</h3>
+<ul>
+<li>
+<strong>Cohort and stratum size (<a href="https://doi.org/10.1021/acs.analchem.8b05592" class="external-link">Fan et al.,
+2019</a>):</strong> SERRF was designed for large-scale untargeted
+metabolomics studies (typically
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>≥</mo><mn>500</mn></mrow><annotation encoding="application/x-tex">N \ge 500</annotation></semantics></math>
+total injections with regular pooled QC injections). Each stratum
+strictly requires at least 2 QC samples and 2 non-QC study samples; in
+addition, <code><a href="../reference/normalise_SERRF.html">normalise_SERRF()</a></code> warns whenever any stratum has
+<code>&lt; 8</code> QCs or <code>&lt; 5</code> study samples
+<strong>and</strong> whenever total <code>nrow(df) &lt; 500</code> (as
+in the compact synthetic <code>example_metabolomics</code> dataset
+above). On smaller cohorts, evaluate generalisation with held-out QC
+cross-validation rather than in-sample QC variability alone.</li>
+<li>
+<strong>Scale mode (<code>scale_mode</code>):</strong> use
+<code>"multiplicative"</code> (default) for strictly positive raw
+intensities and <code>"additive"</code> for
+<code>log1p</code>/<code>log2</code>-transformed or signed features
+(multiplicative mode warns if any feature contains values
+<code>&lt;= 0</code>).</li>
+<li>
+<strong>Co-eluting degenerate-ion exclusion
+(<code>feature_group</code>, <code>exclude_rt_window</code>):</strong>
+on unclustered untargeted LC-MS peak tables, a compound’s own
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi></mi><mn>13</mn></msup><mtext mathvariant="normal">C</mtext></mrow><annotation encoding="application/x-tex">^{13}\text{C}</annotation></semantics></math>
+isotopes, adducts, and fragments co-elute and correlate strongly
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>≥</mo><mn>0.90</mn></mrow><annotation encoding="application/x-tex">r \ge 0.90</annotation></semantics></math>)
+in both QC and biological samples, which can leak biological variation
+into SERRF drift predictions. Pass <code>feature_group</code> or
+<code>exclude_rt_window &gt; 0</code> (auto-parsed from
+<code>"mass@rt"</code> names or supplied via <code>feature_rt</code>) to
+exclude co-eluting predictors. A named <code>feature_group</code> is
+matched to the feature columns by name; if some features have no entry,
+they are treated as ungrouped and a warning lists them, so check that
+the names match your column names exactly.</li>
+</ul>
+</div>
+<div class="section level3">
 <h3 id="tuning-and-tips">Tuning and tips<a class="anchor" aria-label="anchor" href="#tuning-and-tips"></a>
 </h3>
 <ul>
@@ -201,13 +297,41 @@ avoid the warning.</li>
 <code>num_screen_SERRF</code> (default <code>10</code>) controls how
 many correlated features are screened per target; increase cautiously if
 you have many features and stable QC coverage.</li>
-<li>Inspect before/after QC variability or run-order plots with <a href="plot-omics-distributions.html"><code>plot_omics_distributions()</code></a>
-to verify that batch drift is reduced.</li>
-<li>Keep batches balanced: very small batches or few QC points can lead
-to unstable fits; consider merging sparse strata or adding QC if
-possible.</li>
+<li>
+<code>num_threads</code> defaults to <code>1L</code> to avoid
+oversubscribing shared HPC/SLURM allocations; increase explicitly when
+running on dedicated multi-core nodes.</li>
+<li>
+<strong>Seeds.</strong> With a numeric <code>seed</code> (default
+<code>0</code>) the result is repeatable, does not depend on column
+order, and leaves your session’s random-number state as it was. With
+<code>seed = NULL</code> the function uses and advances the session’s
+stream, so repeated calls differ; call <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed()</a></code> first to
+repeat one.</li>
 </ul>
+<blockquote>
+<p><strong>Behaviour change in version 1.4.0.</strong> Versions up to
+1.3.1 called <code>set.seed(seed)</code> and left the session in that
+state. A later unseeded step in the same script can therefore give
+different numbers after upgrading; give that step its own seed. For a
+given <code>seed</code>, the normalised values also differ slightly from
+versions up to 1.3.1, by about as much as choosing a different seed. -
+Inspect before/after QC variability or run-order plots with <a href="plot-omics-distributions.html"><code>plot_omics_distributions()</code></a>
+to verify that batch drift is reduced.</p>
+</blockquote>
 </div>
+</div>
+<div class="section level2">
+<h2 id="reference">Reference<a class="anchor" aria-label="anchor" href="#reference"></a>
+</h2>
+<ul>
+<li>Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W.,
+Kaddurah-Daouk, R., Irvin, M. R., Arnett, D. K., Barupal, D. K., &amp;
+Fiehn, O. (2019). Systematic Error Removal Using Random Forest for
+Normalizing Large-Scale Untargeted Lipidomics Data. <em>Analytical
+Chemistry</em>, 91(5), 3590–3596. <a href="https://doi.org/10.1021/acs.analchem.8b05592" class="external-link">doi:10.1021/acs.analchem.8b05592</a>
+</li>
+</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
