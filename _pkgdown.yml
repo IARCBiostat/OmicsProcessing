@@ -35,6 +35,9 @@ navbar:
         href: articles/plot-omics-distributions.html
       - text: "7. Feature clustering"
         href: articles/feature-clustering.html
+      - text: "-------"
+      - text: "Feature reliability (ICC)"
+        href: articles/icc.html
     contributing:
       text: Contributing
       href: articles/developer-guidelines.html
@@ -55,6 +58,7 @@ articles:
   - serrf-normalisation
   - plot-omics-distributions
   - feature-clustering
+  - icc
 - title: Developers & Contributors
   desc: Guidelines for contributing code, documentation, and unit tests.
   contents:

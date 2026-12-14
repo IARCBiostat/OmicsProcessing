@@ -4,22 +4,74 @@
 \alias{calculate_ICC}
 \title{Calculate Intraclass Correlation Coefficient (ICC)}
 \usage{
-calculate_ICC(df, id_samples, id_qc)
+calculate_ICC(
+  df,
+  id_samples,
+  id_qc,
+  log_transform = c("none", "log1p", "log2"),
+  batch = NULL
+)
 }
 \arguments{
-\item{df}{A data frame where rows = features and columns = samples
-column names should be sample IDs; row names should be feature IDs}
+\item{df}{A data frame where rows = features and columns = samples.
+Column names should be sample IDs; row names should be feature IDs.}
 
-\item{id_samples}{A vector of column names or indices representing the sample columns in \code{df}.}
+\item{id_samples}{Column names or indices of the study sample columns in
+\code{df} (one column per subject). Must not include QC columns.}
 
-\item{id_qc}{A vector of column names or indices representing the quality control columns in \code{df}.}
+\item{id_qc}{Column names or indices of the pooled quality control columns
+in \code{df}. Must not include sample columns. An error is raised if
+\code{id_samples} and \code{id_qc} share a column, list a column twice, or refer to
+a column that is not in \code{df}.}
+
+\item{log_transform}{Character string specifying an optional transformation
+applied to feature intensities before fitting the mixed model: \code{"none"}
+(default), \code{"log1p"}, or \code{"log2"}. Recommended (\code{"log1p"} or \code{"log2"}) for
+right-skewed raw LC-MS peak areas so variance components are not dominated
+by extreme intensities. Features with values outside the transform domain
+(\verb{<= -1} for \code{"log1p"}, \verb{<= 0} for \code{"log2"}) return \code{NA}, with a warning.}
+
+\item{batch}{Optional vector of batch (or plate) labels: one label per
+selected column, in the order \code{c(id_samples, id_qc)}. That is, the labels
+for the sample columns first, then the labels for the QC columns, each in
+the order the columns are listed in \code{id_samples} and \code{id_qc}. This is not
+necessarily the column order of \code{df}, and names on \code{batch} are not used to
+match labels to columns. See the section on supplying \code{batch}.
+When given, batch is added to the model as a fixed effect
+(\code{y ~ batch}), so a shift between batches is not counted as technical
+variance. A feature with fewer than two batches left after removing
+missing values is fitted without it.}
 }
 \value{
-A named numeric vector of ICC values for each row in \code{df}.
+A named numeric vector with one ICC value per row of \code{df}. A feature
+whose ICC cannot be calculated is \code{NA}, and a single warning lists those
+features by reason: values outside the log domain, fewer than 3 usable
+values, model could not be fitted, or variance could not be estimated.
 }
 \description{
-This function calculates the Intraclass Correlation Coefficient (ICC) for a set of samples and quality controls
-using a linear mixed-effects model.
-From: https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/
-Based on: https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R
+Calculates the Intraclass Correlation Coefficient (ICC) for a set of samples
+and quality controls using a linear mixed-effects model.
 }
+\details{
+Note that, unlike most functions in \pkg{OmicsProcessing}, \code{df} is
+oriented with \strong{features in rows and samples in columns} (matching the
+reference implementation).
+
+From: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/}
+Based on: \url{https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R}
+}
+\section{Supplying batch}{
+
+The labels in \code{batch} must follow the order \code{c(id_samples, id_qc)}. The
+safest way to build it is to look the labels up by column name:
+\preformatted{
+cols  <- c(id_samples, id_qc)
+batch <- meta$batch[match(cols, meta$sample_id)]
+}
+Do not pass a metadata column as it is unless the columns of \code{df} are
+already arranged with all samples first and all QCs after them. When QC
+columns sit between sample columns, as in run-order data, labels taken in
+\code{df} column order are assigned to the wrong columns. No error is raised and
+the resulting ICC values are too low.
+}
+
