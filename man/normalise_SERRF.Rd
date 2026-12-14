@@ -52,7 +52,9 @@ or divide by zero).}
 or unnamed of length \code{length(target_cols)}) assigning features to
 compound/cluster groups. Predictors sharing the same non-\code{NA} group as the
 target feature are excluded from SERRF predictor screening to prevent
-degenerate-ion leakage.}
+degenerate-ion leakage.
+A named vector is matched by name. A target feature with no entry is
+treated as ungrouped, and a warning lists such features.}
 
 \item{feature_rt}{Optional numeric vector of retention times (named by
 feature names in \code{target_cols}, or unnamed of length \code{length(target_cols)}).

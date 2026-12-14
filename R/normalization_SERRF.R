@@ -11,6 +11,46 @@ serrf_derive_seed <- function(base_seed, ...) {
     as.integer(max(1, h))
 }
 
+#' Match `feature_group` to the target features
+#'
+#' Returns a character vector named by `target_cols` (`NA` = no group), or
+#' `NULL` when no grouping is given. Warns when a named `feature_group` has no
+#' entry for some target features, since those get no same-group exclusion.
+#'
+#' @noRd
+resolve_serrf_feature_group <- function(feature_group, target_cols) {
+    if (is.null(feature_group)) {
+        return(NULL)
+    }
+    if (is.null(names(feature_group))) {
+        if (length(feature_group) != length(target_cols)) {
+            stop("`feature_group` must be named by `target_cols` or have length equal to `length(target_cols)`.")
+        }
+        return(stats::setNames(as.character(feature_group), target_cols))
+    }
+
+    not_covered <- setdiff(target_cols, names(feature_group))
+    if (length(not_covered) > 0L) {
+        preview <- if (length(not_covered) > 5L) {
+            paste0(paste(not_covered[1:5], collapse = ", "), ", ...")
+        } else {
+            paste(not_covered, collapse = ", ")
+        }
+        warning(
+            "`feature_group` has no entry for ", length(not_covered), " of ", length(target_cols),
+            " target feature(s): ", preview, ". ",
+            if (length(not_covered) == length(target_cols)) {
+                "None of its names match `target_cols`, so no same-group exclusion is applied. "
+            } else {
+                "These features are treated as ungrouped, so no same-group exclusion is applied to them. "
+            },
+            "Check that the names of `feature_group` match the feature column names.",
+            call. = FALSE
+        )
+    }
+    stats::setNames(as.character(feature_group[target_cols]), target_cols)
+}
+
 #' SERRF Normalization
 #'
 #' Applies the SERRF (Systematic Error Removal using Random Forest)
@@ -76,6 +116,8 @@ serrf_derive_seed <- function(base_seed, ...) {
 #'   compound/cluster groups. Predictors sharing the same non-`NA` group as the
 #'   target feature are excluded from SERRF predictor screening to prevent
 #'   degenerate-ion leakage.
+#'   A named vector is matched by name. A target feature with no entry is
+#'   treated as ungrouped, and a warning lists such features.
 #' @param feature_rt Optional numeric vector of retention times (named by
 #'   feature names in `target_cols`, or unnamed of length `length(target_cols)`).
 #'   Used when `exclude_rt_window > 0`; if `NULL` and `exclude_rt_window > 0`,
@@ -236,16 +278,7 @@ normalise_SERRF <- function(df,
         stop("`exclude_rt_window` must be a single non-negative finite numeric value.")
     }
 
-    grp_map <- NULL
-    if (!is.null(feature_group)) {
-        if (!is.null(names(feature_group))) {
-            grp_map <- stats::setNames(as.character(feature_group[target_cols]), target_cols)
-        } else if (length(feature_group) == length(target_cols)) {
-            grp_map <- stats::setNames(as.character(feature_group), target_cols)
-        } else {
-            stop("`feature_group` must be named by `target_cols` or have length equal to `length(target_cols)`.")
-        }
-    }
+    grp_map <- resolve_serrf_feature_group(feature_group, target_cols)
 
     rt_map <- NULL
     if (exclude_rt_window > 0) {
@@ -556,7 +589,7 @@ normalise_SERRF <- function(df,
             strata_col = orig_strata_col,
             num_screen_SERRF = num_screen_SERRF,
             scale_mode = scale_mode,
-            feature_group = feature_group,
+            feature_group = grp_map, # already matched to target_cols above
             feature_rt = feature_rt,
             exclude_rt_window = exclude_rt_window,
             seed = seed,
@@ -680,6 +713,9 @@ evaluate_serrf_cvrsd <- function(df,
     }
 
     target_cols <- resolve_target_cols(df, target_cols)
+
+    # Report unmatched group names once here; the per-fold calls suppress warnings
+    feature_group <- resolve_serrf_feature_group(feature_group, target_cols)
 
     if (is.null(strata_col) || !nzchar(strata_col)) {
         strata_vec <- factor(rep("all_samples", nrow(df)))

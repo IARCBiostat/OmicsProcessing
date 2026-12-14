@@ -158,6 +158,9 @@ supply a logical `is_qc` flag for each row. See the reference:
   biological variation into SERRF drift predictions. Pass `feature_group` or
   `exclude_rt_window > 0` (auto-parsed from `"mass@rt"` names or supplied via
   `feature_rt`) to exclude co-eluting predictors.
+  A named `feature_group` is matched to the feature columns by name; if some
+  features have no entry, they are treated as ungrouped and a warning lists
+  them, so check that the names match your column names exactly.
 
 ### Tuning and tips
 

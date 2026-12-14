@@ -559,3 +559,59 @@ test_that("evaluate_serrf_cvrsd with seed = NULL gives different folds on repeat
   cv_first_again <- evaluate_serrf_cvrsd(df, target_cols = colnames(df), is_qc = is_qc, n_folds = 2L, seed = NULL)
   expect_identical(cv_first_again, cv_first)
 })
+
+test_that("a named feature_group that does not cover every feature gives a warning", {
+  set.seed(77)
+  n <- 48L
+  is_qc <- rep(c(TRUE, FALSE, FALSE, FALSE), length.out = n)
+  mat <- matrix(stats::rlnorm(n * 6L, meanlog = 8, sdlog = 0.4), n, 6L)
+  colnames(mat) <- paste0("f", seq_len(6L))
+  df <- as.data.frame(mat)
+  feats <- colnames(df)
+
+  run <- function(group, ...) {
+    res <- NULL
+    invisible(capture.output(
+      res <- collect_warnings(normalise_SERRF(df, target_cols = feats, is_qc = is_qc, feature_group = group, ...))
+    ))
+    res
+  }
+  group_warnings <- function(res) grep("`feature_group` has no entry", res$warnings, value = TRUE)
+
+  # Full coverage, named or unnamed: no warning about groups
+  full <- stats::setNames(c("a", "a", "b", "b", "c", "c"), feats)
+  expect_length(group_warnings(run(full)), 0L)
+  expect_length(group_warnings(run(unname(full))), 0L)
+
+  # Intentionally ungrouped features are given as NA, with no warning
+  with_na <- full
+  with_na[c("f5", "f6")] <- NA
+  expect_length(group_warnings(run(with_na)), 0L)
+
+  # Partial coverage: one warning naming the missing features
+  partial <- run(full[c("f1", "f2", "f3")])
+  expect_length(group_warnings(partial), 1L)
+  expect_match(group_warnings(partial), "no entry for 3 of 6 target feature\\(s\\): f4, f5, f6")
+  expect_match(group_warnings(partial), "treated as ungrouped")
+  # The features that are covered are still grouped, so the result matches full
+  # coverage with the others set to NA
+  full_na <- full
+  full_na[c("f4", "f5", "f6")] <- NA
+  expect_identical(partial$value, run(full_na)$value)
+
+  # No name matches at all
+  wrong <- stats::setNames(as.character(full), paste0("x", seq_len(6L)))
+  none <- run(wrong)
+  expect_length(group_warnings(none), 1L)
+  expect_match(group_warnings(none), "None of its names match `target_cols`")
+
+  # With return_diagnostics = TRUE the warning is not repeated
+  diag <- run(full[c("f1", "f2", "f3")], return_diagnostics = TRUE)
+  expect_length(group_warnings(diag), 1L)
+
+  # evaluate_serrf_cvrsd() reports it too
+  expect_warning(
+    evaluate_serrf_cvrsd(df, target_cols = feats, is_qc = is_qc, feature_group = full[c("f1", "f2", "f3")], n_folds = 2L),
+    "`feature_group` has no entry for 3 of 6"
+  )
+})
