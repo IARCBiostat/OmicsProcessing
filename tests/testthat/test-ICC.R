@@ -48,7 +48,10 @@ test_that("calculate_ICC and calculate_ICC_parallel handle 1-row, 0-row, and fai
   expect_length(calculate_ICC_parallel(df_empty, 1:4, 5:7), 0L)
 
   df_bad <- rbind(df_one, bad_feat = rep(NA_real_, 7))
-  res_par <- calculate_ICC_parallel(df_bad, 1:4, 5:7)
+  expect_warning(
+    res_par <- calculate_ICC_parallel(df_bad, 1:4, 5:7),
+    "1 of 2 feature\\(s\\).*fewer than 3 usable values \\(1\\): bad_feat"
+  )
   expect_length(res_par, 2L)
   expect_false(is.na(res_par["only_feat"]))
   expect_true(is.na(res_par["bad_feat"]))
@@ -84,7 +87,10 @@ test_that("calculate_ICC and calculate_ICC_parallel support log_transform and ba
   expect_gt(icc_adj[["feat_log"]], 0.9)
 
   # log2 transform on raw 2^y_log matches un-transformed y_log exactly
-  icc_log2 <- calculate_ICC(df_mb, id_s, id_q, log_transform = "log2", batch = batch_all)
+  expect_warning(
+    icc_log2 <- calculate_ICC(df_mb, id_s, id_q, log_transform = "log2", batch = batch_all),
+    "values outside the log2 domain \\(1\\): feat_zero"
+  )
   expect_equal(icc_log2[["feat_raw"]], icc_adj[["feat_log"]], tolerance = 1e-6)
   expect_true(is.na(icc_log2[["feat_zero"]])) # <= 0 returns NA safely for log2
 
@@ -95,7 +101,11 @@ test_that("calculate_ICC and calculate_ICC_parallel support log_transform and ba
   # Parallel agrees with sequential for log_transform + batch (including 2-worker cluster)
   cl <- register_cluster(2)
   on.exit(unregister_cluster(cl), add = TRUE)
-  icc_par <- calculate_ICC_parallel(df_mb, id_s, id_q, log_transform = "log2", batch = batch_all)
+  # The warning is raised by the calling function, so it also appears with workers
+  expect_warning(
+    icc_par <- calculate_ICC_parallel(df_mb, id_s, id_q, log_transform = "log2", batch = batch_all),
+    "values outside the log2 domain \\(1\\): feat_zero"
+  )
   expect_equal(icc_par, icc_log2, tolerance = 1e-6)
 
   # Bad batch length errors cleanly
@@ -103,4 +113,91 @@ test_that("calculate_ICC and calculate_ICC_parallel support log_transform and ba
     calculate_ICC(df_mb, id_s, id_q, batch = c("B1", "B2")),
     "`batch` must have length"
   )
+})
+
+test_that("ICC functions report NA features once, grouped by reason", {
+  set.seed(7)
+  n_s <- 8L
+  n_q <- 4L
+  cols <- c(paste0("S", seq_len(n_s)), paste0("Q", seq_len(n_q)))
+  good <- function() c(rnorm(n_s, 10, 2), rnorm(n_q, 10, 0.2))
+  df <- as.data.frame(rbind(
+    ok_1 = good(),
+    has_zero = c(0, abs(good())[-1]),
+    ok_2 = good(),
+    all_na = rep(NA_real_, n_s + n_q),
+    two_values = c(5, 6, rep(NA_real_, n_s + n_q - 2L))
+  ))
+  colnames(df) <- cols
+  id_s <- cols[seq_len(n_s)]
+  id_q <- cols[n_s + seq_len(n_q)]
+
+  collect <- function(expr) {
+    msgs <- character()
+    value <- withCallingHandlers(expr, warning = function(w) {
+      msgs <<- c(msgs, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    })
+    list(value = value, warnings = msgs)
+  }
+
+  seq_res <- collect(calculate_ICC(df, id_s, id_q, log_transform = "log2"))
+  expect_length(seq_res$warnings, 1L)
+  expect_match(seq_res$warnings, "ICC could not be calculated for 3 of 5 feature\\(s\\)")
+  expect_match(seq_res$warnings, "values outside the log2 domain \\(1\\): has_zero")
+  expect_match(seq_res$warnings, "fewer than 3 usable values \\(2\\): all_na, two_values")
+  expect_identical(names(seq_res$value)[is.na(seq_res$value)], c("has_zero", "all_na", "two_values"))
+
+  foreach::registerDoSEQ()
+  par_res <- collect(calculate_ICC_parallel(df, id_s, id_q, log_transform = "log2"))
+  expect_identical(par_res$warnings, seq_res$warnings)
+  expect_equal(par_res$value, seq_res$value, tolerance = 1e-6)
+
+  # No warning when every feature can be calculated
+  expect_no_warning(calculate_ICC(df[c("ok_1", "ok_2"), ], id_s, id_q, log_transform = "log2"))
+
+  # More than five features for one reason are abbreviated
+  many <- as.data.frame(matrix(NA_real_, nrow = 7, ncol = n_s + n_q, dimnames = list(paste0("na_", 1:7), cols)))
+  many_res <- collect(calculate_ICC(many, id_s, id_q))
+  expect_match(many_res$warnings, "fewer than 3 usable values \\(7\\): na_1, na_2, na_3, na_4, na_5, \\.\\.\\.")
+})
+
+test_that("ICC functions check id_samples and id_qc before fitting", {
+  set.seed(8)
+  df <- as.data.frame(matrix(rnorm(3 * 7, 10), nrow = 3))
+  colnames(df) <- c("S1", "S2", "S3", "S4", "Q1", "Q2", "Q3")
+  rownames(df) <- paste0("f", 1:3)
+  foreach::registerDoSEQ()
+
+  for (fun in list(calculate_ICC, calculate_ICC_parallel)) {
+    # A column in both selections, by name
+    expect_error(
+      fun(df, c("S1", "S2", "S3", "Q1"), c("Q1", "Q2", "Q3")),
+      "must not share columns. Found in both: Q1"
+    )
+    # The same overlap when one selection is given by position
+    expect_error(
+      fun(df, 1:5, c("Q1", "Q2", "Q3")),
+      "must not share columns. Found in both: Q1"
+    )
+    # A column listed twice
+    expect_error(
+      fun(df, c("S1", "S1", "S2"), c("Q1", "Q2", "Q3")),
+      "`id_samples` lists the same column more than once: S1"
+    )
+    # Columns that are not in df
+    expect_error(
+      fun(df, c("S1", "S2", "S9"), c("Q1", "Q2", "Q3")),
+      "`id_samples` refers to column\\(s\\) not in `df`: S9"
+    )
+    expect_error(
+      fun(df, 1:4, 5:8),
+      "`id_qc` refers to column\\(s\\) not in `df`: 8"
+    )
+  }
+
+  # Valid selections by name and by position give the same result
+  by_name <- calculate_ICC(df, c("S1", "S2", "S3", "S4"), c("Q1", "Q2", "Q3"))
+  by_position <- calculate_ICC(df, 1:4, 5:7)
+  expect_equal(by_name, by_position)
 })

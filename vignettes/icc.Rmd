@@ -69,8 +69,9 @@ round(summary(icc), 2)
 ```
 
 The result is a named vector with one value per feature. A feature returns
-`NA` when its model cannot be fitted, or when it has values that cannot be
-log-transformed (zero or negative with `"log2"`).
+`NA` when its model cannot be fitted, when it has too few values, or when it
+has values that cannot be log-transformed (zero or negative with `"log2"`).
+In that case a single warning lists the affected features by reason.
 
 ## Adjusting for batch
 

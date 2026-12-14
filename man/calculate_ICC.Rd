@@ -20,14 +20,16 @@ Column names should be sample IDs; row names should be feature IDs.}
 \code{df} (one column per subject). Must not include QC columns.}
 
 \item{id_qc}{Column names or indices of the pooled quality control columns
-in \code{df}.}
+in \code{df}. Must not include sample columns. An error is raised if
+\code{id_samples} and \code{id_qc} share a column, list a column twice, or refer to
+a column that is not in \code{df}.}
 
 \item{log_transform}{Character string specifying an optional transformation
 applied to feature intensities before fitting the mixed model: \code{"none"}
 (default), \code{"log1p"}, or \code{"log2"}. Recommended (\code{"log1p"} or \code{"log2"}) for
 right-skewed raw LC-MS peak areas so variance components are not dominated
 by extreme intensities. Features with values outside the transform domain
-(\verb{<= -1} for \code{"log1p"}, \verb{<= 0} for \code{"log2"}) return \code{NA}.}
+(\verb{<= -1} for \code{"log1p"}, \verb{<= 0} for \code{"log2"}) return \code{NA}, with a warning.}
 
 \item{batch}{Optional vector of batch (or plate) labels: one label per
 selected column, in the order \code{c(id_samples, id_qc)}. That is, the labels
@@ -41,7 +43,10 @@ variance. A feature with fewer than two batches left after removing
 missing values is fitted without it.}
 }
 \value{
-A named numeric vector of ICC values for each row in \code{df} (\code{NA} for features where the mixed model fails to converge).
+A named numeric vector with one ICC value per row of \code{df}. A feature
+whose ICC cannot be calculated is \code{NA}, and a single warning lists those
+features by reason: values outside the log domain, fewer than 3 usable
+values, model could not be fitted, or variance could not be estimated.
 }
 \description{
 Calculates the Intraclass Correlation Coefficient (ICC) for a set of samples
