@@ -19,7 +19,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,6 +41,8 @@
     <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
     <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
     <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/icc.html">Feature reliability (ICC)</a></li>
   </ul>
 </li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -393,6 +395,15 @@ fixed effects and <strong>removed</strong> (e.g., <code>"sex"</code>,
 (must also appear in <code>cols_listRandom</code>) across which residual
 variance is allowed to differ via <code><a href="https://rdrr.io/pkg/nlme/man/lme.html" class="external-link">nlme::lme()</a></code>.</li>
 </ul>
+<blockquote>
+<p><strong>Row order (behaviour change in version 1.4.0).</strong> Plate
+correction now returns samples in the same order as the input
+<code>data</code>. Versions up to 1.3.1 returned them sorted by sample
+ID. The values are unchanged, so match results from different versions
+by sample ID, not by row position. To get the earlier order, sort the
+output by the sample ID column. The same applies when calling
+<code><a href="../reference/normalization_residualMixedModels.html">normalization_residualMixedModels()</a></code> directly.</p>
+</blockquote>
 <p>Note that inside the mixed model, <code>data_meta_features</code> is
 used solely to match feature IDs against the column names of
 <code>data</code> (its other metadata columns such as <code>LOD</code>

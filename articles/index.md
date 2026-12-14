@@ -29,6 +29,8 @@ custom designs.
   comparison](https://iarcbiostat.github.io/OmicsProcessing/articles/plot-omics-distributions.md):
 - [Feature clustering by retention
   time](https://iarcbiostat.github.io/OmicsProcessing/articles/feature-clustering.md):
+- [Feature reliability with the
+  ICC](https://iarcbiostat.github.io/OmicsProcessing/articles/icc.md):
 
 ### Developers & Contributors
 

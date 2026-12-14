@@ -314,6 +314,15 @@ retaining biological variation.
   `cols_listRandom`) across which residual variance is allowed to differ
   via [`nlme::lme()`](https://rdrr.io/pkg/nlme/man/lme.html).
 
+> **Row order (behaviour change in version 1.4.0).** Plate correction
+> now returns samples in the same order as the input `data`. Versions up
+> to 1.3.1 returned them sorted by sample ID. The values are unchanged,
+> so match results from different versions by sample ID, not by row
+> position. To get the earlier order, sort the output by the sample ID
+> column. The same applies when calling
+> [`normalization_residualMixedModels()`](https://iarcbiostat.github.io/OmicsProcessing/reference/normalization_residualMixedModels.md)
+> directly.
+
 Note that inside the mixed model, `data_meta_features` is used solely to
 match feature IDs against the column names of `data` (its other metadata
 columns such as `LOD` or `missing_pct` are not used by the mixed model).

@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">OmicsProcessing</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9003</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">1.3.1.9004</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -27,6 +27,8 @@
     <li><a class="dropdown-item" href="../articles/serrf-normalisation.html">5. SERRF normalisation</a></li>
     <li><a class="dropdown-item" href="../articles/plot-omics-distributions.html">6. Normalisation plot comparison</a></li>
     <li><a class="dropdown-item" href="../articles/feature-clustering.html">7. Feature clustering</a></li>
+    <li><hr class="dropdown-divider"></li>
+    <li><a class="dropdown-item" href="../articles/icc.html">Feature reliability (ICC)</a></li>
   </ul></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -51,6 +53,14 @@
 <div class="section level3">
 <h3 id="behaviour-change-development-version">Behaviour change<a class="anchor" aria-label="anchor" href="#behaviour-change-development-version"></a></h3>
 <ul><li>
+<code><a href="../reference/calculate_ICC.html">calculate_ICC()</a></code> and <code><a href="../reference/calculate_ICC_parallel.html">calculate_ICC_parallel()</a></code> now give one warning listing the features whose ICC is <code>NA</code>, grouped by reason. Previously <code><a href="../reference/calculate_ICC.html">calculate_ICC()</a></code> printed a console line per failed feature. ICC values are unchanged.</li>
+<li>
+<code><a href="../reference/calculate_ICC.html">calculate_ICC()</a></code> and <code><a href="../reference/calculate_ICC_parallel.html">calculate_ICC_parallel()</a></code> now stop when <code>id_samples</code> and <code>id_qc</code> share a column, list a column twice, or refer to a column that is not in the data. Previously a shared column was counted both as a sample and as a QC.</li>
+<li>
+<code><a href="../reference/normalization_residualMixedModels.html">normalization_residualMixedModels()</a></code>, and so <code>process_data(plate_correction = TRUE)</code>, now returns samples in the order of the input data. Previously they were returned sorted by sample ID. Values are unchanged; sort by sample ID to get the earlier order.</li>
+<li>
+<code><a href="../reference/normalization_residualMixedModels.html">normalization_residualMixedModels()</a></code> now stops when <code>listRandom</code> is empty, or when <code>HeteroSked</code> is not one of <code>listRandom</code>; the latter previously returned all <code>NA</code>.</li>
+<li>
 <code><a href="../reference/transform_data.html">transform_data()</a></code> and <code><a href="../reference/process_data.html">process_data()</a></code> now skip the log-based transformations when any value is zero, not only when values are negative, and give a warning naming the affected features. Previously the skip was reported only on the console, and a zero produced <code>NaN</code> for that feature.</li>
 <li>
 <code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> and <code><a href="../reference/remove_outliers.html">remove_outliers()</a></code> now scale features to unit variance before PCA by default (new argument <code>scale_pca = TRUE</code>). Previously PCA ran on centred but unscaled data, so the same dataset can give a different set of excluded samples after upgrading. Pass <code>scale_pca = FALSE</code> to reproduce earlier results. <code>process_data(outlier = TRUE)</code> uses the new default; pass <code>process_data(scale_pca = FALSE)</code> for unscaled PCA.</li>
@@ -90,13 +100,24 @@
 <code>control_LCMD</code> gains <code>mode</code> (<code>"column-wise"</code> or <code>"overall"</code>), <code>log_transform</code>, <code>tune.sigma</code> and <code>q</code>. Entries that have no effect in column-wise mode now give a warning.</li>
 <li>
 <code><a href="../reference/impute_data.html">impute_data()</a></code> gains <code>knn_k</code>, <code>lcmd_log_transform</code> and <code>rf_n_cores</code>.</li>
+<li>
+<code><a href="../reference/calculate_ICC.html">calculate_ICC()</a></code> and <code><a href="../reference/calculate_ICC_parallel.html">calculate_ICC_parallel()</a></code> gain <code>log_transform</code> (<code>"none"</code>, <code>"log1p"</code> or <code>"log2"</code>) and <code>batch</code>, which adjusts for batch as a fixed effect. <code>batch</code> must be given in the order <code>c(id_samples, id_qc)</code>; see the new “Feature reliability with the ICC” vignette.</li>
+<li>
+<code><a href="../reference/normalization_residualMixedModels.html">normalization_residualMixedModels()</a></code> accepts a <code>data_meta_features$Name</code> that lists only some features, and normalises those.</li>
 </ul></div>
 <div class="section level3">
 <h3 id="bug-fixes-development-version">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-development-version"></a></h3>
-<ul><li><p><code>impute_data("PPCA")</code> no longer fails.</p></li>
-<li><p>Random-forest workers are released even when imputation fails.</p></li>
-<li><p><code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> no longer fails on 5 to 30 samples; fewer than 5 samples are skipped with a warning.</p></li>
-<li><p><code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now respects <code>verbose = FALSE</code>.</p></li>
+<ul><li>
+<code>impute_data("PPCA")</code> no longer fails.</li>
+<li>Random-forest workers are released even when imputation fails.</li>
+<li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> no longer fails on 5 to 30 samples; fewer than 5 samples are skipped with a warning.</li>
+<li>
+<code><a href="../reference/outlier_pca_lof.html">outlier_pca_lof()</a></code> now respects <code>verbose = FALSE</code>.</li>
+<li>
+<code><a href="../reference/calculate_ICC_parallel.html">calculate_ICC_parallel()</a></code> now runs. It previously failed because <code>%dopar%</code> was not imported and an invalid <code>foreach</code> argument was used. One feature that cannot be fitted no longer stops the whole run.</li>
+<li>
+<code><a href="../reference/normalization_residualMixedModels.html">normalization_residualMixedModels()</a></code> no longer returns all <code>NA</code> for a feature with missing values when there are no fixed effects to keep.</li>
 </ul></div>
 </div>
     <div class="section level2">

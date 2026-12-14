@@ -94,4 +94,5 @@ normalization_residualMixedModels(
 ## Value
 
 A tibble containing the sample identifier column(s) and the normalised
-feature columns in the same column order as `list$data_features`.
+feature columns in the same row and column order as `list$data_features`
+(restricted to features present in `list$data_meta_features$Name`).

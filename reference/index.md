@@ -9,7 +9,7 @@
 - [`calculate_ICC()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC.md)
   : Calculate Intraclass Correlation Coefficient (ICC)
 - [`calculate_ICC_parallel()`](https://iarcbiostat.github.io/OmicsProcessing/reference/calculate_ICC_parallel.md)
-  : Calculate Intraclass Correlation Coefficient (ICC) parallel
+  : Calculate Intraclass Correlation Coefficient (ICC) in Parallel
 - [`check_dataframe_validity()`](https://iarcbiostat.github.io/OmicsProcessing/reference/check_dataframe_validity.md)
   : Validate a Numeric Data Frame for Omics Processing
 - [`cluster_features_based_on_correlations()`](https://iarcbiostat.github.io/OmicsProcessing/reference/cluster_features_based_on_correlations.md)
