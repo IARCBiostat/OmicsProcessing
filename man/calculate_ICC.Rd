@@ -16,9 +16,11 @@ calculate_ICC(
 \item{df}{A data frame where rows = features and columns = samples.
 Column names should be sample IDs; row names should be feature IDs.}
 
-\item{id_samples}{A vector of column names or indices representing the sample columns in \code{df}.}
+\item{id_samples}{Column names or indices of the study sample columns in
+\code{df} (one column per subject). Must not include QC columns.}
 
-\item{id_qc}{A vector of column names or indices representing the quality control columns in \code{df}.}
+\item{id_qc}{Column names or indices of the pooled quality control columns
+in \code{df}.}
 
 \item{log_transform}{Character string specifying an optional transformation
 applied to feature intensities before fitting the mixed model: \code{"none"}
@@ -27,12 +29,16 @@ right-skewed raw LC-MS peak areas so variance components are not dominated
 by extreme intensities. Features with values outside the transform domain
 (\verb{<= -1} for \code{"log1p"}, \verb{<= 0} for \code{"log2"}) return \code{NA}.}
 
-\item{batch}{Optional vector of batch/plate labels aligned either to
-\code{c(id_samples, id_qc)}, to \code{colnames(df)} (length \code{ncol(df)}), or as a
-named vector covering \code{c(id_samples, id_qc)}. When provided (and at least
-two non-missing batch levels remain for a feature), fits
-\code{nlme::lme(y ~ batch, random = ~ 1 | reps)} so fixed between-batch shifts
-do not inflate pooled-QC technical variance and artificially depress ICC.}
+\item{batch}{Optional vector of batch (or plate) labels: one label per
+selected column, in the order \code{c(id_samples, id_qc)}. That is, the labels
+for the sample columns first, then the labels for the QC columns, each in
+the order the columns are listed in \code{id_samples} and \code{id_qc}. This is not
+necessarily the column order of \code{df}, and names on \code{batch} are not used to
+match labels to columns. See the section on supplying \code{batch}.
+When given, batch is added to the model as a fixed effect
+(\code{y ~ batch}), so a shift between batches is not counted as technical
+variance. A feature with fewer than two batches left after removing
+missing values is fitted without it.}
 }
 \value{
 A named numeric vector of ICC values for each row in \code{df} (\code{NA} for features where the mixed model fails to converge).
@@ -49,3 +55,18 @@ reference implementation).
 From: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/}
 Based on: \url{https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R}
 }
+\section{Supplying batch}{
+
+The labels in \code{batch} must follow the order \code{c(id_samples, id_qc)}. The
+safest way to build it is to look the labels up by column name:
+\preformatted{
+cols  <- c(id_samples, id_qc)
+batch <- meta$batch[match(cols, meta$sample_id)]
+}
+Do not pass a metadata column as it is unless the columns of \code{df} are
+already arranged with all samples first and all QCs after them. When QC
+columns sit between sample columns, as in run-order data, labels taken in
+\code{df} column order are assigned to the wrong columns. No error is raised and
+the resulting ICC values are too low.
+}
+

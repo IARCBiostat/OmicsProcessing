@@ -55,6 +55,7 @@ articles:
   - serrf-normalisation
   - plot-omics-distributions
   - feature-clustering
+  - icc
 - title: Developers & Contributors
   desc: Guidelines for contributing code, documentation, and unit tests.
   contents:

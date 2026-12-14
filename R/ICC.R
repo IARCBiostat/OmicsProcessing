@@ -94,22 +94,8 @@ fit_icc_varcorr_row <- function(y, reps, log_transform = "none", batch_vec = NUL
 #' From: \url{https://pmc.ncbi.nlm.nih.gov/articles/PMC6570933/}
 #' Based on: \url{https://github.com/courtneyschiffman/Metabolomics-Filtering/blob/master/ICC.R}
 #'
-#' @param df A data frame where rows = features and columns = samples.
-#'   Column names should be sample IDs; row names should be feature IDs.
-#' @param id_samples A vector of column names or indices representing the sample columns in `df`.
-#' @param id_qc A vector of column names or indices representing the quality control columns in `df`.
-#' @param log_transform Character string specifying an optional transformation
-#'   applied to feature intensities before fitting the mixed model: `"none"`
-#'   (default), `"log1p"`, or `"log2"`. Recommended (`"log1p"` or `"log2"`) for
-#'   right-skewed raw LC-MS peak areas so variance components are not dominated
-#'   by extreme intensities. Features with values outside the transform domain
-#'   (`<= -1` for `"log1p"`, `<= 0` for `"log2"`) return `NA`.
-#' @param batch Optional vector of batch/plate labels aligned either to
-#'   `c(id_samples, id_qc)`, to `colnames(df)` (length `ncol(df)`), or as a
-#'   named vector covering `c(id_samples, id_qc)`. When provided (and at least
-#'   two non-missing batch levels remain for a feature), fits
-#'   `nlme::lme(y ~ batch, random = ~ 1 | reps)` so fixed between-batch shifts
-#'   do not inflate pooled-QC technical variance and artificially depress ICC.
+#' @inheritParams calculate_ICC
+#' @inheritSection calculate_ICC Supplying batch
 #'
 #' @return A named numeric vector of ICC values for each row in `df` (`NA` for features where the mixed model fails to converge).
 #' @importFrom foreach %dopar%
@@ -173,20 +159,39 @@ calculate_ICC_parallel <- function(df,
 #'
 #' @param df A data frame where rows = features and columns = samples.
 #'   Column names should be sample IDs; row names should be feature IDs.
-#' @param id_samples A vector of column names or indices representing the sample columns in `df`.
-#' @param id_qc A vector of column names or indices representing the quality control columns in `df`.
+#' @param id_samples Column names or indices of the study sample columns in
+#'   `df` (one column per subject). Must not include QC columns.
+#' @param id_qc Column names or indices of the pooled quality control columns
+#'   in `df`.
 #' @param log_transform Character string specifying an optional transformation
 #'   applied to feature intensities before fitting the mixed model: `"none"`
 #'   (default), `"log1p"`, or `"log2"`. Recommended (`"log1p"` or `"log2"`) for
 #'   right-skewed raw LC-MS peak areas so variance components are not dominated
 #'   by extreme intensities. Features with values outside the transform domain
 #'   (`<= -1` for `"log1p"`, `<= 0` for `"log2"`) return `NA`.
-#' @param batch Optional vector of batch/plate labels aligned either to
-#'   `c(id_samples, id_qc)`, to `colnames(df)` (length `ncol(df)`), or as a
-#'   named vector covering `c(id_samples, id_qc)`. When provided (and at least
-#'   two non-missing batch levels remain for a feature), fits
-#'   `nlme::lme(y ~ batch, random = ~ 1 | reps)` so fixed between-batch shifts
-#'   do not inflate pooled-QC technical variance and artificially depress ICC.
+#' @param batch Optional vector of batch (or plate) labels: one label per
+#'   selected column, in the order `c(id_samples, id_qc)`. That is, the labels
+#'   for the sample columns first, then the labels for the QC columns, each in
+#'   the order the columns are listed in `id_samples` and `id_qc`. This is not
+#'   necessarily the column order of `df`, and names on `batch` are not used to
+#'   match labels to columns. See the section on supplying `batch`.
+#'   When given, batch is added to the model as a fixed effect
+#'   (`y ~ batch`), so a shift between batches is not counted as technical
+#'   variance. A feature with fewer than two batches left after removing
+#'   missing values is fitted without it.
+#'
+#' @section Supplying batch:
+#' The labels in `batch` must follow the order `c(id_samples, id_qc)`. The
+#' safest way to build it is to look the labels up by column name:
+#' \preformatted{
+#' cols  <- c(id_samples, id_qc)
+#' batch <- meta$batch[match(cols, meta$sample_id)]
+#' }
+#' Do not pass a metadata column as it is unless the columns of `df` are
+#' already arranged with all samples first and all QCs after them. When QC
+#' columns sit between sample columns, as in run-order data, labels taken in
+#' `df` column order are assigned to the wrong columns. No error is raised and
+#' the resulting ICC values are too low.
 #'
 #' @return A named numeric vector of ICC values for each row in `df` (`NA` for features where the mixed model fails to converge).
 #' @export
