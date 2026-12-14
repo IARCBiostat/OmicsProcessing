@@ -112,6 +112,7 @@ fit_icc_varcorr_row <- function(y, reps, log_transform = "none", batch_vec = NUL
 #'   do not inflate pooled-QC technical variance and artificially depress ICC.
 #'
 #' @return A named numeric vector of ICC values for each row in `df` (`NA` for features where the mixed model fails to converge).
+#' @importFrom foreach %dopar%
 #' @export
 calculate_ICC_parallel <- function(df,
                                    id_samples,
@@ -131,7 +132,6 @@ calculate_ICC_parallel <- function(df,
   ))
 
   fit_row <- fit_icc_varcorr_row
-  `%dopar%` <- foreach::`%dopar%`
 
   vars1 <- foreach::foreach(
     i = seq_len(nrow(df)),

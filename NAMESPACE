@@ -41,6 +41,7 @@ importFrom(dplyr,
   all_of,
   select
 )
+importFrom(foreach,"%dopar%")
 importFrom(magrittr,"%>%")
 importFrom(stats,cor)
 importFrom(tibble,new_tibble)

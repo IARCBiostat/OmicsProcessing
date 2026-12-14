@@ -22,16 +22,15 @@ Column names should be sample IDs; row names should be feature IDs.}
 
 \item{log_transform}{Character string specifying an optional transformation
 applied to feature intensities before fitting the mixed model: \code{"none"}
-(default), \code{"log1p"}, or \code{"log2"}. Recommended (\code{"log1p"} or
-\code{"log2"}) for right-skewed raw LC-MS peak areas so variance components
-are not dominated by extreme intensities. Features with values outside the
-transform domain (\code{<= -1} for \code{"log1p"}, \code{<= 0} for
-\code{"log2"}) return \code{NA}.}
+(default), \code{"log1p"}, or \code{"log2"}. Recommended (\code{"log1p"} or \code{"log2"}) for
+right-skewed raw LC-MS peak areas so variance components are not dominated
+by extreme intensities. Features with values outside the transform domain
+(\verb{<= -1} for \code{"log1p"}, \verb{<= 0} for \code{"log2"}) return \code{NA}.}
 
 \item{batch}{Optional vector of batch/plate labels aligned either to
-\code{c(id_samples, id_qc)}, to \code{colnames(df)} (length \code{ncol(df)}),
-or as a named vector covering \code{c(id_samples, id_qc)}. When provided (and
-at least two non-missing batch levels remain for a feature), fits
+\code{c(id_samples, id_qc)}, to \code{colnames(df)} (length \code{ncol(df)}), or as a
+named vector covering \code{c(id_samples, id_qc)}. When provided (and at least
+two non-missing batch levels remain for a feature), fits
 \code{nlme::lme(y ~ batch, random = ~ 1 | reps)} so fixed between-batch shifts
 do not inflate pooled-QC technical variance and artificially depress ICC.}
 }
@@ -41,7 +40,8 @@ A named numeric vector of ICC values for each row in \code{df} (\code{NA} for fe
 \description{
 Calculates the Intraclass Correlation Coefficient (ICC) for a set of samples
 and quality controls using a linear mixed-effects model.
-
+}
+\details{
 Note that, unlike most functions in \pkg{OmicsProcessing}, \code{df} is
 oriented with \strong{features in rows and samples in columns} (matching the
 reference implementation).
