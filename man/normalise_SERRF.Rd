@@ -10,7 +10,13 @@ normalise_SERRF(
   is_qc = NULL,
   strata_col = NULL,
   num_screen_SERRF = 10,
-  seed = 0
+  seed = 0,
+  num_threads = 1L,
+  scale_mode = c("multiplicative", "additive"),
+  feature_group = NULL,
+  feature_rt = NULL,
+  exclude_rt_window = 0,
+  return_diagnostics = FALSE
 )
 }
 \arguments{
@@ -18,21 +24,146 @@ normalise_SERRF(
 
 \item{target_cols}{Feature columns to normalize (character vector or selector passed to \code{resolve_target_cols}). At least 2 features are required.}
 
-\item{is_qc}{Logical vector indicating which rows are QC samples. Must be the same length as the number of rows in \code{df}.}
+\item{is_qc}{Logical vector indicating which rows are QC samples. Must be the same length as the number of rows in \code{df} with no \code{NA} values.}
 
 \item{strata_col}{Name of the column containing batch/strata IDs. If \code{NULL}, a dummy
 single-level strata is created so all samples are treated as one batch. When
-provided, the column must exist in \code{df} with no NA values.}
+provided, the column must exist in \code{df} with no \code{NA} values.}
 
 \item{num_screen_SERRF}{Number of correlated features to use in model fitting. Default is 10.
 Must be a single positive integer. If it exceeds the number of available predictor
 features (\code{length(target_cols) - 1}), it is capped to that number with a warning.}
 
-\item{seed}{Set a random number generator seed, default 0.}
+\item{seed}{A single number (default \code{0}) from which a separate seed is
+derived for each feature and batch, or \code{NULL} to use the session's
+random-number stream. See the section on seeds.}
+
+\item{num_threads}{Positive integer number of CPU threads passed to \code{ranger::ranger()} and \code{predict()}. Default is \code{1L} to prevent oversubscription on shared HPC/SLURM systems.}
+
+\item{scale_mode}{Character string specifying how SERRF drift predictions and
+batch-median alignments are applied: \code{"multiplicative"} (default; the
+original Fan et al. 2019 ratio formulation for strictly positive raw
+intensities) or \code{"additive"} (subtractive drift removal and additive
+batch-median alignment, recommended for \code{log1p}/\code{log2}-transformed or
+signed features where multiplicative ratios can distort values near zero
+or divide by zero).}
+
+\item{feature_group}{Optional vector (named by feature names in \code{target_cols},
+or unnamed of length \code{length(target_cols)}) assigning features to
+compound/cluster groups. Predictors sharing the same non-\code{NA} group as the
+target feature are excluded from SERRF predictor screening to prevent
+degenerate-ion leakage.
+A named vector is matched by name. A target feature with no entry is
+treated as ungrouped, and a warning lists such features.}
+
+\item{feature_rt}{Optional numeric vector of retention times (named by
+feature names in \code{target_cols}, or unnamed of length \code{length(target_cols)}).
+Used when \code{exclude_rt_window > 0}; if \code{NULL} and \code{exclude_rt_window > 0},
+retention times are parsed automatically from \code{"mass@rt"} names via
+\code{\link[=parse_mass_rt]{parse_mass_rt()}}.}
+
+\item{exclude_rt_window}{Non-negative numeric scalar (default \code{0}, disabled).
+When \verb{> 0}, candidate predictors whose retention time falls within
+\verb{+/- exclude_rt_window} of the target feature are excluded from SERRF
+predictor screening.}
+
+\item{return_diagnostics}{Logical scalar (default \code{FALSE}). When \code{TRUE},
+\code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}} is also run and its result is returned alongside
+the normalised data. This changes two things: the function returns a list
+instead of a data frame, and it takes about six times as long, because
+the normalisation is fitted five more times. See the section on
+diagnostics.}
 }
 \value{
-A normalized data frame.
+With \code{return_diagnostics = FALSE} (default), the normalised data
+frame. With \code{return_diagnostics = TRUE}, a list with two elements:
+\code{df_normalised}, the same normalised data frame, and \code{diagnostics}, the
+output of \code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}}.
 }
 \description{
-Applies the SERRF normalization method to remove unwanted variation (Fan 2019, Anal Chem).
+Applies the SERRF (Systematic Error Removal using Random Forest)
+normalization method to remove unwanted technical variation (Fan et al.,
+2019, \emph{Analytical Chemistry}, 91(5):3590--3596,
+\url{https://doi.org/10.1021/acs.analchem.8b05592}).
+}
+\details{
+With a numeric \code{seed}, the result is repeatable and does not depend on
+the order of the columns or on \code{num_threads}: each feature and batch
+gets its own seed derived from \code{seed}, and the selected predictors are
+sorted by name before fitting. See the section on seeds.
+\subsection{Sample size and stratum recommendations}{
+
+Fan et al. (2019, \url{https://doi.org/10.1021/acs.analchem.8b05592})
+designed SERRF for large-scale untargeted metabolomics studies (typically
+\eqn{N \ge 500} total injections with frequent interspersed pooled QC
+samples). Each stratum strictly requires at least 2 QC samples and 2 non-QC
+study samples to compute Spearman screening correlations and fit random
+forest models. In addition, \code{normalise_SERRF()} emits warnings when:
+\itemize{
+\item any stratum has fewer than 8 QC samples or fewer than 5 non-QC study
+samples (underpowered per-batch screening and RF fitting), or
+\item the total dataset has fewer than 500 rows (\code{nrow(df) < 500}).
+}
+On smaller cohorts or batches, verify generalisation using held-out QC
+cross-validation (e.g. \code{evaluate_serrf_cvrsd()}) rather than in-sample
+QC RSD alone.
+}
+
+\subsection{Co-eluting degenerate-ion exclusion}{
+
+On unclustered untargeted LC-MS peak tables, a compound's own \eqn{^{13}\mathrm{C}}
+isotopes, adducts, and in-source fragments share nearly identical retention
+times and correlate strongly (\eqn{r \ge 0.90}) in both QC and biological
+study samples. Including a feature's own degenerate ions as SERRF predictors
+can absorb genuine biological variation into the predicted drift. Supply
+\code{feature_group} (e.g. from adduct/isotope grouping or retention-time
+clustering) and/or \code{exclude_rt_window} (with \code{feature_rt} or
+auto-parsed \code{"mass@rt"} feature names) to exclude co-eluting or
+same-compound predictors when fitting each target feature.
+}
+}
+\section{Seeds and the random-number state}{
+
+\describe{
+\item{Numeric \code{seed} (default \code{0})}{The result is repeatable. The
+session's random-number state is the same after the call as before it,
+so later random steps in a script are not affected by this function.}
+\item{\code{seed = NULL}}{The function draws from the session's
+random-number stream and advances it. Repeated calls give different
+results; call \code{set.seed()} first to make one repeatable.}
+}
+Version 1.3.1 and earlier called \code{set.seed(seed)} and left the session
+in that state, so a later unseeded step in the same script can now give
+different numbers. For a given \code{seed}, the normalised values also
+differ slightly from those of version 1.3.1 and earlier, by about as much
+as choosing a different seed, because seeds are now set per feature and
+batch.
+}
+
+\section{Returning diagnostics}{
+
+With \code{return_diagnostics = TRUE} the return value is a list, not a data
+frame, so code written for the default needs \verb{$df_normalised}:
+\preformatted{
+out <- normalise_SERRF(df, ...)                             # a data frame
+res <- normalise_SERRF(df, ..., return_diagnostics = TRUE)  # a list
+out <- res$df_normalised                                    # the same data frame
+res$diagnostics                                             # held-out QC evaluation
+}
+The diagnostics come from \code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}}, which repeats the whole
+normalisation once per fold (five by default) on subsets of the QC samples.
+Expect roughly six times the run time of the default. To choose the number
+of folds, or to evaluate without normalising again, call
+\code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}} directly.
+}
+
+\references{
+Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
+R., Irvin, M. R., Arnett, D. K., Barupal, D. K., & Fiehn, O. (2019).
+Systematic Error Removal Using Random Forest for Normalizing Large-Scale
+Untargeted Lipidomics Data. \emph{Analytical Chemistry}, 91(5), 3590--3596.
+\url{https://doi.org/10.1021/acs.analchem.8b05592}
+}
+\seealso{
+\code{\link{evaluate_serrf_cvrsd}}
 }
