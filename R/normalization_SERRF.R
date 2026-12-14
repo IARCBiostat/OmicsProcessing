@@ -18,11 +18,10 @@ serrf_derive_seed <- function(base_seed, ...) {
 #' 2019, \emph{Analytical Chemistry}, 91(5):3590--3596,
 #' \url{https://doi.org/10.1021/acs.analchem.8b05592}).
 #'
-#' Reproducibility is decoupled from column ordering and thread count by deriving
-#' an independent deterministic seed per \code{(feature, batch)} pair from
-#' \code{seed} (while preserving the caller's global \code{.Random.seed}),
-#' sorting selected predictors canonically, and passing \code{num.threads}
-#' explicitly to both \code{ranger::ranger()} and \code{stats::predict()}.
+#' With a numeric \code{seed}, the result is repeatable and does not depend on
+#' the order of the columns or on \code{num_threads}: each feature and batch
+#' gets its own seed derived from \code{seed}, and the selected predictors are
+#' sorted by name before fitting. See the section on seeds.
 #'
 #' @details
 #' ## Sample size and stratum recommendations
@@ -61,7 +60,9 @@ serrf_derive_seed <- function(base_seed, ...) {
 #' @param num_screen_SERRF Number of correlated features to use in model fitting. Default is 10.
 #'   Must be a single positive integer. If it exceeds the number of available predictor
 #'   features (`length(target_cols) - 1`), it is capped to that number with a warning.
-#' @param seed Random number generator seed used to derive independent per-feature/batch seeds, default `0`. Set to `NULL` to avoid fixed seeding.
+#' @param seed A single number (default `0`) from which a separate seed is
+#'   derived for each feature and batch, or `NULL` to use the session's
+#'   random-number stream. See the section on seeds.
 #' @param num_threads Positive integer number of CPU threads passed to `ranger::ranger()` and `predict()`. Default is `1L` to prevent oversubscription on shared HPC/SLURM systems.
 #' @param scale_mode Character string specifying how SERRF drift predictions and
 #'   batch-median alignments are applied: `"multiplicative"` (default; the
@@ -88,6 +89,22 @@ serrf_derive_seed <- function(base_seed, ...) {
 #'   also runs [evaluate_serrf_cvrsd()] (5-fold 80/20 Monte Carlo held-out QC
 #'   cross-validation and study D-ratio) and returns a list with elements
 #'   `df_normalised` and `diagnostics` instead of only the normalised data frame.
+#'
+#' @section Seeds and the random-number state:
+#' \describe{
+#'   \item{Numeric \code{seed} (default \code{0})}{The result is repeatable. The
+#'     session's random-number state is the same after the call as before it,
+#'     so later random steps in a script are not affected by this function.}
+#'   \item{\code{seed = NULL}}{The function draws from the session's
+#'     random-number stream and advances it. Repeated calls give different
+#'     results; call \code{set.seed()} first to make one repeatable.}
+#' }
+#' Version 1.3.1 and earlier called \code{set.seed(seed)} and left the session
+#' in that state, so a later unseeded step in the same script can now give
+#' different numbers. For a given \code{seed}, the normalised values also
+#' differ slightly from those of version 1.3.1 and earlier, by about as much
+#' as choosing a different seed, because seeds are now set per feature and
+#' batch.
 #'
 #' @references
 #' Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
@@ -119,18 +136,22 @@ normalise_SERRF <- function(df,
         stop("`return_diagnostics` must be a single non-missing logical value (TRUE or FALSE).")
     }
 
-    # Preserve caller global RNG state
-    has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    if (has_seed) {
-        old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    }
-    on.exit({
+    # With a fixed seed, leave the caller's random-number state as it was on
+    # entry. With `seed = NULL` the function draws from the caller's stream, so
+    # the state must stay advanced or repeated calls would give the same draws.
+    if (!is.null(seed)) {
+        has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
         if (has_seed) {
-            assign(".Random.seed", old_seed, envir = .GlobalEnv)
-        } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
-            rm(".Random.seed", envir = .GlobalEnv)
+            old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
         }
-    }, add = TRUE)
+        on.exit({
+            if (has_seed) {
+                assign(".Random.seed", old_seed, envir = .GlobalEnv)
+            } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+                rm(".Random.seed", envir = .GlobalEnv)
+            }
+        }, add = TRUE)
+    }
 
     # ---- Validation ----
     if (!is.null(seed) && (!is.numeric(seed) || length(seed) != 1L || is.na(seed) || !is.finite(seed))) {
@@ -578,8 +599,10 @@ normalise_SERRF <- function(df,
 #' @param n_folds Positive integer number of Monte Carlo CV splits (default `5L`).
 #' @param qc_train_frac Numeric fraction in `(0, 1)` of QC rows per stratum used
 #'   for training in each fold (default `0.8`, i.e. 80%/20% split).
-#' @param seed Random seed for deterministic fold splits and SERRF fitting (default `0`).
-#'   Caller `.Random.seed` is preserved.
+#' @param seed A single number (default `0`) for repeatable fold splits and
+#'   SERRF fitting, which leaves the session's random-number state unchanged;
+#'   or `NULL` to draw from and advance the session's stream, so that repeated
+#'   calls differ.
 #' @param num_threads Positive integer number of threads passed to [normalise_SERRF()] (default `1L`).
 #'
 #' @return A list with two data frames:
@@ -623,18 +646,22 @@ evaluate_serrf_cvrsd <- function(df,
                                  num_threads = 1L) {
     scale_mode <- match.arg(scale_mode)
 
-    # Preserve caller global RNG state
-    has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    if (has_seed) {
-        old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
-    }
-    on.exit({
+    # With a fixed seed, leave the caller's random-number state as it was on
+    # entry. With `seed = NULL` the function draws from the caller's stream, so
+    # the state must stay advanced or repeated calls would give the same draws.
+    if (!is.null(seed)) {
+        has_seed <- exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
         if (has_seed) {
-            assign(".Random.seed", old_seed, envir = .GlobalEnv)
-        } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
-            rm(".Random.seed", envir = .GlobalEnv)
+            old_seed <- get(".Random.seed", envir = .GlobalEnv, inherits = FALSE)
         }
-    }, add = TRUE)
+        on.exit({
+            if (has_seed) {
+                assign(".Random.seed", old_seed, envir = .GlobalEnv)
+            } else if (exists(".Random.seed", envir = .GlobalEnv, inherits = FALSE)) {
+                rm(".Random.seed", envir = .GlobalEnv)
+            }
+        }, add = TRUE)
+    }
 
     if (!is.numeric(n_folds) || length(n_folds) != 1L || is.na(n_folds) || !is.finite(n_folds) || n_folds < 1) {
         stop("`n_folds` must be a single positive integer.")

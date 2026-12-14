@@ -34,7 +34,9 @@ provided, the column must exist in \code{df} with no \code{NA} values.}
 Must be a single positive integer. If it exceeds the number of available predictor
 features (\code{length(target_cols) - 1}), it is capped to that number with a warning.}
 
-\item{seed}{Random number generator seed used to derive independent per-feature/batch seeds, default \code{0}. Set to \code{NULL} to avoid fixed seeding.}
+\item{seed}{A single number (default \code{0}) from which a separate seed is
+derived for each feature and batch, or \code{NULL} to use the session's
+random-number stream. See the section on seeds.}
 
 \item{num_threads}{Positive integer number of CPU threads passed to \code{ranger::ranger()} and \code{predict()}. Default is \code{1L} to prevent oversubscription on shared HPC/SLURM systems.}
 
@@ -43,8 +45,8 @@ batch-median alignments are applied: \code{"multiplicative"} (default; the
 original Fan et al. 2019 ratio formulation for strictly positive raw
 intensities) or \code{"additive"} (subtractive drift removal and additive
 batch-median alignment, recommended for \code{log1p}/\code{log2}-transformed or
-signed features where multiplicative ratios can distort values near zero or
-divide by zero).}
+signed features where multiplicative ratios can distort values near zero
+or divide by zero).}
 
 \item{feature_group}{Optional vector (named by feature names in \code{target_cols},
 or unnamed of length \code{length(target_cols)}) assigning features to
@@ -56,22 +58,22 @@ degenerate-ion leakage.}
 feature names in \code{target_cols}, or unnamed of length \code{length(target_cols)}).
 Used when \code{exclude_rt_window > 0}; if \code{NULL} and \code{exclude_rt_window > 0},
 retention times are parsed automatically from \code{"mass@rt"} names via
-\code{\link{parse_mass_rt}}.}
+\code{\link[=parse_mass_rt]{parse_mass_rt()}}.}
 
 \item{exclude_rt_window}{Non-negative numeric scalar (default \code{0}, disabled).
-When \code{> 0}, candidate predictors whose retention time falls within
-\code{+/- exclude_rt_window} of the target feature are excluded from SERRF
+When \verb{> 0}, candidate predictors whose retention time falls within
+\verb{+/- exclude_rt_window} of the target feature are excluded from SERRF
 predictor screening.}
 
 \item{return_diagnostics}{Logical scalar (default \code{FALSE}). When \code{TRUE},
-also runs \code{\link{evaluate_serrf_cvrsd}} (5-fold 80/20 Monte Carlo held-out QC
+also runs \code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}} (5-fold 80/20 Monte Carlo held-out QC
 cross-validation and study D-ratio) and returns a list with elements
 \code{df_normalised} and \code{diagnostics} instead of only the normalised data frame.}
 }
 \value{
-A normalized data frame when \code{return_diagnostics = FALSE} (default), or a
-list with \code{df_normalised} and \code{diagnostics} (output of
-\code{\link{evaluate_serrf_cvrsd}}) when \code{return_diagnostics = TRUE}.
+A normalized data frame when \code{return_diagnostics = FALSE} (default),
+or a list with \code{df_normalised} and \code{diagnostics} (output of
+\code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}}) when \code{return_diagnostics = TRUE}.
 }
 \description{
 Applies the SERRF (Systematic Error Removal using Random Forest)
@@ -80,13 +82,12 @@ normalization method to remove unwanted technical variation (Fan et al.,
 \url{https://doi.org/10.1021/acs.analchem.8b05592}).
 }
 \details{
-Reproducibility is decoupled from column ordering and thread count by deriving
-an independent deterministic seed per \code{(feature, batch)} pair from
-\code{seed} (while preserving the caller's global \code{.Random.seed}),
-sorting selected predictors canonically, and passing \code{num.threads}
-explicitly to both \code{ranger::ranger()} and \code{stats::predict()}.
-
+With a numeric \code{seed}, the result is repeatable and does not depend on
+the order of the columns or on \code{num_threads}: each feature and batch
+gets its own seed derived from \code{seed}, and the selected predictors are
+sorted by name before fitting. See the section on seeds.
 \subsection{Sample size and stratum recommendations}{
+
 Fan et al. (2019, \url{https://doi.org/10.1021/acs.analchem.8b05592})
 designed SERRF for large-scale untargeted metabolomics studies (typically
 \eqn{N \ge 500} total injections with frequent interspersed pooled QC
@@ -94,15 +95,17 @@ samples). Each stratum strictly requires at least 2 QC samples and 2 non-QC
 study samples to compute Spearman screening correlations and fit random
 forest models. In addition, \code{normalise_SERRF()} emits warnings when:
 \itemize{
-  \item any stratum has fewer than 8 QC samples or fewer than 5 non-QC study
-    samples (underpowered per-batch screening and RF fitting), or
-  \item the total dataset has fewer than 500 rows (\code{nrow(df) < 500}).
+\item any stratum has fewer than 8 QC samples or fewer than 5 non-QC study
+samples (underpowered per-batch screening and RF fitting), or
+\item the total dataset has fewer than 500 rows (\code{nrow(df) < 500}).
 }
 On smaller cohorts or batches, verify generalisation using held-out QC
-cross-validation rather than in-sample QC RSD alone.
+cross-validation (e.g. \code{evaluate_serrf_cvrsd()}) rather than in-sample
+QC RSD alone.
 }
 
 \subsection{Co-eluting degenerate-ion exclusion}{
+
 On unclustered untargeted LC-MS peak tables, a compound's own \eqn{^{13}\mathrm{C}}
 isotopes, adducts, and in-source fragments share nearly identical retention
 times and correlate strongly (\eqn{r \ge 0.90}) in both QC and biological
@@ -114,10 +117,31 @@ auto-parsed \code{"mass@rt"} feature names) to exclude co-eluting or
 same-compound predictors when fitting each target feature.
 }
 }
+\section{Seeds and the random-number state}{
+
+\describe{
+\item{Numeric \code{seed} (default \code{0})}{The result is repeatable. The
+session's random-number state is the same after the call as before it,
+so later random steps in a script are not affected by this function.}
+\item{\code{seed = NULL}}{The function draws from the session's
+random-number stream and advances it. Repeated calls give different
+results; call \code{set.seed()} first to make one repeatable.}
+}
+Version 1.3.1 and earlier called \code{set.seed(seed)} and left the session
+in that state, so a later unseeded step in the same script can now give
+different numbers. For a given \code{seed}, the normalised values also
+differ slightly from those of version 1.3.1 and earlier, by about as much
+as choosing a different seed, because seeds are now set per feature and
+batch.
+}
+
 \references{
 Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,
 R., Irvin, M. R., Arnett, D. K., Barupal, D. K., & Fiehn, O. (2019).
 Systematic Error Removal Using Random Forest for Normalizing Large-Scale
 Untargeted Lipidomics Data. \emph{Analytical Chemistry}, 91(5), 3590--3596.
 \url{https://doi.org/10.1021/acs.analchem.8b05592}
+}
+\seealso{
+\code{\link{evaluate_serrf_cvrsd}}
 }

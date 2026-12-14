@@ -23,7 +23,7 @@ evaluate_serrf_cvrsd(
 \arguments{
 \item{df}{A data frame or tibble.}
 
-\item{target_cols}{Feature columns to evaluate (resolved via \code{\link{resolve_target_cols}}).}
+\item{target_cols}{Feature columns to evaluate (resolved via \code{\link[=resolve_target_cols]{resolve_target_cols()}}).}
 
 \item{is_qc}{Logical vector indicating QC rows (length \code{nrow(df)}, no \code{NA}s).
 Each stratum must contain at least 3 QC rows so at least 2 training QCs and
@@ -31,38 +31,38 @@ Each stratum must contain at least 3 QC rows so at least 2 training QCs and
 
 \item{strata_col}{Optional column name in \code{df} containing batch/strata IDs.}
 
-\item{num_screen_SERRF}{Number of correlated predictor features passed to \code{\link{normalise_SERRF}}.}
+\item{num_screen_SERRF}{Number of correlated predictor features passed to \code{\link[=normalise_SERRF]{normalise_SERRF()}}.}
 
-\item{scale_mode}{\code{"multiplicative"} (default) or \code{"additive"}, passed to \code{\link{normalise_SERRF}}.}
+\item{scale_mode}{\code{"multiplicative"} (default) or \code{"additive"}, passed to \code{\link[=normalise_SERRF]{normalise_SERRF()}}.}
 
-\item{feature_group}{Optional compound/cluster group vector passed to \code{\link{normalise_SERRF}}.}
+\item{feature_group}{Optional compound/cluster group vector passed to \code{\link[=normalise_SERRF]{normalise_SERRF()}}.}
 
-\item{feature_rt}{Optional retention time vector passed to \code{\link{normalise_SERRF}}.}
+\item{feature_rt}{Optional retention time vector passed to \code{\link[=normalise_SERRF]{normalise_SERRF()}}.}
 
-\item{exclude_rt_window}{Non-negative retention time exclusion window passed to \code{\link{normalise_SERRF}}.}
+\item{exclude_rt_window}{Non-negative retention time exclusion window passed to \code{\link[=normalise_SERRF]{normalise_SERRF()}}.}
 
 \item{n_folds}{Positive integer number of Monte Carlo CV splits (default \code{5L}).}
 
-\item{qc_train_frac}{Numeric fraction in \code{(0, 1)} of QC rows per stratum used
+\item{qc_train_frac}{Numeric fraction in \verb{(0, 1)} of QC rows per stratum used
 for training in each fold (default \code{0.8}, i.e. 80\%/20\% split).}
 
-\item{seed}{Random seed for deterministic fold splits and SERRF fitting (default \code{0}).
-Caller \code{.Random.seed} is preserved.}
+\item{seed}{A single number (default \code{0}) for repeatable fold splits and
+SERRF fitting, which leaves the session's random-number state unchanged;
+or \code{NULL} to draw from and advance the session's stream, so that repeated
+calls differ.}
 
-\item{num_threads}{Positive integer number of threads passed to \code{\link{normalise_SERRF}} (default \code{1L}).}
+\item{num_threads}{Positive integer number of threads passed to \code{\link[=normalise_SERRF]{normalise_SERRF()}} (default \code{1L}).}
 }
 \value{
 A list with two data frames:
 \describe{
-  \item{per_feature}{Data frame with one row per feature and columns:
-    \code{feature}, \code{raw_qc_rsd}, \code{cv_qc_rsd}, \code{raw_qc_mad_rsd},
-    \code{cv_qc_mad_rsd}, \code{raw_qc_sd}, \code{cv_qc_sd}, \code{raw_d_ratio},
-    \code{cv_d_ratio}.}
-  \item{summary}{One-row data frame summarising cohort medians across all
-    evaluated features (\code{median_raw_qc_rsd}, \code{median_cv_qc_rsd},
-    \code{median_raw_qc_sd}, \code{median_cv_qc_sd}, \code{median_raw_d_ratio},
-    \code{median_cv_d_ratio}, \code{n_folds}, \code{qc_train_frac},
-    \code{scale_mode}).}
+\item{per_feature}{Data frame with one row per feature and columns:
+\code{feature}, \code{raw_qc_rsd}, \code{cv_qc_rsd}, \code{raw_qc_mad_rsd}, \code{cv_qc_mad_rsd},
+\code{raw_qc_sd}, \code{cv_qc_sd}, \code{raw_d_ratio}, \code{cv_d_ratio}.}
+\item{summary}{One-row data frame summarising cohort medians across all
+evaluated features (\code{median_raw_qc_rsd}, \code{median_cv_qc_rsd},
+\code{median_raw_qc_sd}, \code{median_cv_qc_sd}, \code{median_raw_d_ratio},
+\code{median_cv_d_ratio}, \code{n_folds}, \code{qc_train_frac}, \code{scale_mode}).}
 }
 }
 \description{
@@ -73,11 +73,11 @@ out-of-sample SERRF normalisation quality without in-sample RF optimism
 }
 \details{
 In each fold, held-out QC injections are treated as non-QC targets
-(\code{is_qc = FALSE}) during \code{\link{normalise_SERRF}} fitting so the
-random forest never sees them during training. Held-out QC dispersion
-(\code{cv_qc_rsd}, robust \code{cv_qc_mad_rsd}, \code{cv_qc_sd}) and
-study-relative dispersion ratio (\code{cv_d_ratio = SD_QC / SD_sample}) are
-compared against raw unnormalised baselines.
+(\code{is_qc = FALSE}) during \code{\link[=normalise_SERRF]{normalise_SERRF()}} fitting so the random forest
+never sees them during training. Held-out QC dispersion (\code{cv_qc_rsd}, robust
+\code{cv_qc_mad_rsd}, \code{cv_qc_sd}) and study-relative dispersion ratio
+(\code{cv_d_ratio = SD_QC / SD_sample}) are compared against raw unnormalised
+baselines.
 }
 \references{
 Fan, S., Kind, T., Cajka, T., Hazen, S. L., Tang, W. H. W., Kaddurah-Daouk,

@@ -500,3 +500,62 @@ test_that("evaluate_serrf_cvrsd and return_diagnostics = TRUE compute held-out c
     "at least 3 QC samples"
   )
 })
+
+test_that("seed = NULL draws from and advances the session random-number stream", {
+  set.seed(2024)
+  n <- 48L
+  is_qc <- rep(c(TRUE, FALSE, FALSE, FALSE), length.out = n)
+  mat <- matrix(stats::rlnorm(n * 6L, meanlog = 8, sdlog = 0.4), n, 6L)
+  colnames(mat) <- paste0("f", seq_len(6L))
+  df <- as.data.frame(mat)
+  feats <- colnames(df)
+
+  run <- function(seed) {
+    out <- NULL
+    invisible(capture.output(
+      out <- suppressWarnings(normalise_SERRF(df, target_cols = feats, is_qc = is_qc, seed = seed))
+    ))
+    out
+  }
+
+  # Two unseeded calls in a row are different runs
+  set.seed(11)
+  first <- run(NULL)
+  second <- run(NULL)
+  expect_false(isTRUE(all.equal(first, second)))
+
+  # The stream has moved on: the next draw differs from a fresh set.seed(11)
+  after_calls <- stats::runif(1)
+  set.seed(11)
+  expect_false(identical(after_calls, stats::runif(1)))
+
+  # An unseeded call is repeatable when the session seed is set first
+  set.seed(11)
+  first_again <- run(NULL)
+  expect_identical(first_again, first)
+
+  # A numeric seed still leaves the session stream untouched
+  set.seed(11)
+  expected_u <- stats::runif(1)
+  set.seed(11)
+  invisible(run(5))
+  expect_identical(stats::runif(1), expected_u)
+})
+
+test_that("evaluate_serrf_cvrsd with seed = NULL gives different folds on repeated calls", {
+  set.seed(2025)
+  n <- 60L
+  is_qc <- rep(c(TRUE, FALSE, FALSE), length.out = n)
+  mat <- matrix(stats::rlnorm(n * 5L, meanlog = 8, sdlog = 0.4), n, 5L)
+  colnames(mat) <- paste0("f", seq_len(5L))
+  df <- as.data.frame(mat)
+
+  set.seed(3)
+  cv_first <- evaluate_serrf_cvrsd(df, target_cols = colnames(df), is_qc = is_qc, n_folds = 2L, seed = NULL)
+  cv_second <- evaluate_serrf_cvrsd(df, target_cols = colnames(df), is_qc = is_qc, n_folds = 2L, seed = NULL)
+  expect_false(isTRUE(all.equal(cv_first$per_feature$cv_qc_rsd, cv_second$per_feature$cv_qc_rsd)))
+
+  set.seed(3)
+  cv_first_again <- evaluate_serrf_cvrsd(df, target_cols = colnames(df), is_qc = is_qc, n_folds = 2L, seed = NULL)
+  expect_identical(cv_first_again, cv_first)
+})

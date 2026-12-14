@@ -166,6 +166,17 @@ supply a logical `is_qc` flag for each row. See the reference:
   and stable QC coverage.
 - `num_threads` defaults to `1L` to avoid oversubscribing shared HPC/SLURM
   allocations; increase explicitly when running on dedicated multi-core nodes.
+- **Seeds.** With a numeric `seed` (default `0`) the result is repeatable, does
+  not depend on column order, and leaves your session's random-number state
+  as it was. With `seed = NULL` the function uses and advances the session's
+  stream, so repeated calls differ; call `set.seed()` first to repeat one.
+
+> **Behaviour change in version 1.4.0.** Versions up to 1.3.1 called
+> `set.seed(seed)` and left the session in that state. A later unseeded step in
+> the same script can therefore give different numbers after upgrading; give
+> that step its own seed. For a given `seed`, the normalised values also differ
+> slightly from versions up to 1.3.1, by about as much as choosing a different
+> seed.
 - Inspect before/after QC variability or run-order plots with
   [`plot_omics_distributions()`](plot-omics-distributions.html) to verify
   that batch drift is reduced.
