@@ -128,9 +128,11 @@ resolve_serrf_feature_group <- function(feature_group, target_cols) {
 #'   `+/- exclude_rt_window` of the target feature are excluded from SERRF
 #'   predictor screening.
 #' @param return_diagnostics Logical scalar (default `FALSE`). When `TRUE`,
-#'   also runs [evaluate_serrf_cvrsd()] (5-fold 80/20 Monte Carlo held-out QC
-#'   cross-validation and study D-ratio) and returns a list with elements
-#'   `df_normalised` and `diagnostics` instead of only the normalised data frame.
+#'   [evaluate_serrf_cvrsd()] is also run and its result is returned alongside
+#'   the normalised data. This changes two things: the function returns a list
+#'   instead of a data frame, and it takes about six times as long, because
+#'   the normalisation is fitted five more times. See the section on
+#'   diagnostics.
 #'
 #' @section Seeds and the random-number state:
 #' \describe{
@@ -157,9 +159,25 @@ resolve_serrf_feature_group <- function(feature_group, target_cols) {
 #'
 #' @seealso \code{\link{evaluate_serrf_cvrsd}}
 #'
-#' @return A normalized data frame when `return_diagnostics = FALSE` (default),
-#'   or a list with `df_normalised` and `diagnostics` (output of
-#'   [evaluate_serrf_cvrsd()]) when `return_diagnostics = TRUE`.
+#' @section Returning diagnostics:
+#' With `return_diagnostics = TRUE` the return value is a list, not a data
+#' frame, so code written for the default needs `$df_normalised`:
+#' \preformatted{
+#' out <- normalise_SERRF(df, ...)                             # a data frame
+#' res <- normalise_SERRF(df, ..., return_diagnostics = TRUE)  # a list
+#' out <- res$df_normalised                                    # the same data frame
+#' res$diagnostics                                             # held-out QC evaluation
+#' }
+#' The diagnostics come from [evaluate_serrf_cvrsd()], which repeats the whole
+#' normalisation once per fold (five by default) on subsets of the QC samples.
+#' Expect roughly six times the run time of the default. To choose the number
+#' of folds, or to evaluate without normalising again, call
+#' [evaluate_serrf_cvrsd()] directly.
+#'
+#' @return With `return_diagnostics = FALSE` (default), the normalised data
+#'   frame. With `return_diagnostics = TRUE`, a list with two elements:
+#'   `df_normalised`, the same normalised data frame, and `diagnostics`, the
+#'   output of [evaluate_serrf_cvrsd()].
 #' @export
 normalise_SERRF <- function(df,
                             target_cols = NULL,
@@ -610,6 +628,9 @@ normalise_SERRF <- function(df,
 #' 80% training QCs / 20% held-out validation QCs per stratum) to evaluate
 #' out-of-sample SERRF normalisation quality without in-sample RF optimism
 #' (Fan et al., 2019; Broadhurst et al., 2018).
+#'
+#' The whole normalisation is fitted once per fold, so the run time is about
+#' `n_folds` times that of a single [normalise_SERRF()] call.
 #'
 #' In each fold, held-out QC injections are treated as non-QC targets
 #' (`is_qc = FALSE`) during [normalise_SERRF()] fitting so the random forest

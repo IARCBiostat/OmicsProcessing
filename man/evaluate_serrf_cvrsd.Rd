@@ -72,6 +72,9 @@ out-of-sample SERRF normalisation quality without in-sample RF optimism
 (Fan et al., 2019; Broadhurst et al., 2018).
 }
 \details{
+The whole normalisation is fitted once per fold, so the run time is about
+\code{n_folds} times that of a single \code{\link[=normalise_SERRF]{normalise_SERRF()}} call.
+
 In each fold, held-out QC injections are treated as non-QC targets
 (\code{is_qc = FALSE}) during \code{\link[=normalise_SERRF]{normalise_SERRF()}} fitting so the random forest
 never sees them during training. Held-out QC dispersion (\code{cv_qc_rsd}, robust

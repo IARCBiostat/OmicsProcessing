@@ -115,6 +115,30 @@ cv_diag <- evaluate_serrf_cvrsd(
 cv_diag$summary
 ```
 
+This evaluation repeats the whole normalisation once per fold, so with the
+default five folds it takes about five times as long as `normalise_SERRF()`
+itself.
+
+`return_diagnostics = TRUE` runs the same evaluation from inside
+`normalise_SERRF()`. Two things change when you use it: the call takes about
+six times as long, and it returns a **list** instead of a data frame, so the
+normalised data is in `$df_normalised`:
+
+```{r serrf-return-diagnostics, eval = FALSE}
+res <- normalise_SERRF(
+  imputed_df,
+  target_cols = "@",
+  is_qc = grepl("^sQC", imputed_df$sample_type),
+  strata_col = "batch",
+  scale_mode = "additive",
+  exclude_rt_window = 0.05,
+  return_diagnostics = TRUE
+)
+
+normalised_df <- res$df_normalised # the normalised data frame
+res$diagnostics$summary            # the same summary as cv_diag$summary
+```
+
 `normalise_SERRF()` models unwanted technical variation using
 QC samples within each batch/stratum and applies SERRF normalisation to
 the specified feature columns. Use `target_cols` to select features by

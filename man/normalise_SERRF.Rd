@@ -68,14 +68,17 @@ When \verb{> 0}, candidate predictors whose retention time falls within
 predictor screening.}
 
 \item{return_diagnostics}{Logical scalar (default \code{FALSE}). When \code{TRUE},
-also runs \code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}} (5-fold 80/20 Monte Carlo held-out QC
-cross-validation and study D-ratio) and returns a list with elements
-\code{df_normalised} and \code{diagnostics} instead of only the normalised data frame.}
+\code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}} is also run and its result is returned alongside
+the normalised data. This changes two things: the function returns a list
+instead of a data frame, and it takes about six times as long, because
+the normalisation is fitted five more times. See the section on
+diagnostics.}
 }
 \value{
-A normalized data frame when \code{return_diagnostics = FALSE} (default),
-or a list with \code{df_normalised} and \code{diagnostics} (output of
-\code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}}) when \code{return_diagnostics = TRUE}.
+With \code{return_diagnostics = FALSE} (default), the normalised data
+frame. With \code{return_diagnostics = TRUE}, a list with two elements:
+\code{df_normalised}, the same normalised data frame, and \code{diagnostics}, the
+output of \code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}}.
 }
 \description{
 Applies the SERRF (Systematic Error Removal using Random Forest)
@@ -135,6 +138,23 @@ different numbers. For a given \code{seed}, the normalised values also
 differ slightly from those of version 1.3.1 and earlier, by about as much
 as choosing a different seed, because seeds are now set per feature and
 batch.
+}
+
+\section{Returning diagnostics}{
+
+With \code{return_diagnostics = TRUE} the return value is a list, not a data
+frame, so code written for the default needs \verb{$df_normalised}:
+\preformatted{
+out <- normalise_SERRF(df, ...)                             # a data frame
+res <- normalise_SERRF(df, ..., return_diagnostics = TRUE)  # a list
+out <- res$df_normalised                                    # the same data frame
+res$diagnostics                                             # held-out QC evaluation
+}
+The diagnostics come from \code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}}, which repeats the whole
+normalisation once per fold (five by default) on subsets of the QC samples.
+Expect roughly six times the run time of the default. To choose the number
+of folds, or to evaluate without normalising again, call
+\code{\link[=evaluate_serrf_cvrsd]{evaluate_serrf_cvrsd()}} directly.
 }
 
 \references{
